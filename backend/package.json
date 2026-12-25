@@ -1,0 +1,23 @@
+{
+  "name": "luckyahome-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "db:migrate": "node-pg-migrate up -m migrations --envPath .env",
+    "db:migrate:down": "node-pg-migrate down -m migrations --envPath .env",
+    "db:migrate:create": "node-pg-migrate create -m migrations --migration-file-language sql"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "pg": "^8.16.0",
+    "zod": "^3.25.28"
+  },
+  "devDependencies": {
+    "node-pg-migrate": "^8.0.3"
+  }
+}

@@ -1,0 +1,1 @@
+# Place your SQL migration files here (create with: npm --prefix backend run db:migrate:create -- init)

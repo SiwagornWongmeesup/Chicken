@@ -1,0 +1,15 @@
+{
+  "name": "luckyahome",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --prefix backend run db:migrate",
+    "db:migrate:down": "npm --prefix backend run db:migrate:down",
+    "db:migrate:create": "npm --prefix backend run db:migrate:create"
+  }
+}
