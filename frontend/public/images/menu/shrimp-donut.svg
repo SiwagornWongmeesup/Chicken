@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF3EA"/>
+  <ellipse cx="200" cy="242" rx="134" ry="20" fill="#EBD5C5"/>
+  <!-- Plate -->
+  <ellipse cx="196" cy="190" rx="122" ry="54" fill="#FFFFFF" stroke="#E5CFC0" stroke-width="3"/>
+  <!-- 3 Golden Fried Shrimp Donuts -->
+  <g>
+    <circle cx="150" cy="176" r="42" fill="#E39026" stroke="#9C5210" stroke-width="3"/>
+    <circle cx="150" cy="176" r="14" fill="#FFF9F5" stroke="#9C5210" stroke-width="2.5"/>
+    <circle cx="238" cy="180" r="42" fill="#DC861F" stroke="#9C5210" stroke-width="3"/>
+    <circle cx="238" cy="180" r="14" fill="#FFF9F5" stroke="#9C5210" stroke-width="2.5"/>
+    <circle cx="194" cy="134" r="42" fill="#EDA034" stroke="#9C5210" stroke-width="3"/>
+    <circle cx="194" cy="134" r="14" fill="#FDF3EA" stroke="#9C5210" stroke-width="2.5"/>
+  </g>
+  <!-- Sweet Plum Sauce Bowl -->
+  <circle cx="316" cy="218" r="26" fill="#FFFFFF" stroke="#E5CFC0" stroke-width="2.5"/>
+  <circle cx="316" cy="218" r="19" fill="#D97706"/>
+</svg>

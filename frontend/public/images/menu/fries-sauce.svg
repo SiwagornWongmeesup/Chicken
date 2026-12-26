@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF3EA"/>
+  <ellipse cx="200" cy="252" rx="94" ry="18" fill="#EBD5C5"/>
+  <!-- Fries -->
+  <rect x="136" y="72" width="18" height="106" rx="6" transform="rotate(-14 136 72)" fill="#F3B226" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="160" y="54" width="19" height="120" rx="6" transform="rotate(-6 160 54)" fill="#FAD055" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="184" y="48" width="20" height="128" rx="6" fill="#F5BC34" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="208" y="54" width="19" height="122" rx="6" transform="rotate(6 208 54)" fill="#FAD055" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="232" y="68" width="18" height="108" rx="6" transform="rotate(14 232 68)" fill="#E9A31E" stroke="#B0700D" stroke-width="2.5"/>
+  <!-- Glossy Cheese & Ketchup Drizzle -->
+  <path d="M142 108C154 96 166 122 180 106C194 90 208 122 222 104C234 90 244 114 254 106" stroke="#F59E0B" stroke-width="10" stroke-linecap="round"/>
+  <path d="M148 126C162 114 176 138 194 122C210 108 224 136 244 122" stroke="#DC2626" stroke-width="8" stroke-linecap="round"/>
+  <!-- Red & White Striped Fry Cup -->
+  <path d="M132 146C162 166 238 166 268 146L252 246C250 253 244 258 237 258H163C156 258 150 253 148 246L132 146Z" fill="#C61B26"/>
+  <path d="M158 156L168 258H184L178 160L158 156Z" fill="#FFF9F5" opacity="0.22"/>
+  <path d="M222 160L216 258H232L242 156L222 160Z" fill="#FFF9F5" opacity="0.22"/>
+</svg>

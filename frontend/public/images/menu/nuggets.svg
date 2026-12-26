@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF3EA"/>
+  <ellipse cx="200" cy="244" rx="134" ry="20" fill="#EBD5C5"/>
+  <!-- Snack Tray -->
+  <path d="M84 186H316L298 242H102L84 186Z" fill="#C61B26"/>
+  <rect x="96" y="176" width="208" height="22" rx="8" fill="#FFF9F5" stroke="#E5CFC0" stroke-width="2"/>
+  <!-- 6 Crispy Golden Nuggets -->
+  <g stroke="#A65A12" stroke-width="2.5">
+    <rect x="116" y="138" width="54" height="38" rx="18" transform="rotate(-10 116 138)" fill="#E4962C"/>
+    <rect x="172" y="124" width="56" height="40" rx="19" transform="rotate(6 172 124)" fill="#EDA438"/>
+    <rect x="228" y="138" width="52" height="38" rx="18" transform="rotate(14 228 138)" fill="#DC8B24"/>
+    <rect x="134" y="158" width="56" height="38" rx="18" transform="rotate(4 134 158)" fill="#EDA438"/>
+    <rect x="196" y="156" width="56" height="40" rx="19" transform="rotate(-6 196 156)" fill="#E4962C"/>
+    <rect x="166" y="102" width="52" height="36" rx="17" transform="rotate(-4 166 102)" fill="#F3B346"/>
+  </g>
+  <!-- Ketchup Dip Cup -->
+  <circle cx="316" cy="222" r="25" fill="#FFFFFF" stroke="#E5CFC0" stroke-width="2.5"/>
+  <circle cx="316" cy="222" r="18" fill="#DC2626"/>
+</svg>

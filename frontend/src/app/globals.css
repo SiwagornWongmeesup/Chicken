@@ -1,1 +1,27 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Prompt", "Noto Sans Thai", "Tahoma", system-ui, -apple-system, sans-serif;
+  --color-brand-red: #c61b26;
+  --color-brand-red-dark: #a2131d;
+  --color-brand-blush: #fdeaea;
+  --color-brand-cream: #fff9f5;
+  --color-brand-sand: #f4ebe6;
+  --color-line-green: #05873b;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--color-brand-cream);
+  color: #1c1917;
+  caret-color: var(--color-brand-red);
+}

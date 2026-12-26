@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF3EA"/>
+  <ellipse cx="200" cy="242" rx="135" ry="20" fill="#EBD5C5"/>
+  <!-- Bowl -->
+  <ellipse cx="200" cy="176" rx="124" ry="64" fill="#FFFFFF" stroke="#E5CFC0" stroke-width="3"/>
+  <ellipse cx="200" cy="176" rx="100" ry="48" fill="#FFF9F4" stroke="#F0DFD3" stroke-width="2"/>
+  <!-- Jasmine Rice -->
+  <ellipse cx="146" cy="178" rx="50" ry="34" fill="#FFFFFF" stroke="#EFE4DB" stroke-width="2"/>
+  <!-- Spicy Chicken Salad Pieces (Larb / Zaab) -->
+  <g transform="translate(182 128)">
+    <rect x="6" y="12" width="38" height="30" rx="12" transform="rotate(-12 6 12)" fill="#C85319" stroke="#8A320A" stroke-width="2.5"/>
+    <rect x="44" y="6" width="42" height="32" rx="12" transform="rotate(8 44 6)" fill="#D96420" stroke="#8A320A" stroke-width="2.5"/>
+    <rect x="20" y="38" width="44" height="32" rx="12" transform="rotate(-4 20 38)" fill="#C85319" stroke="#8A320A" stroke-width="2.5"/>
+    <rect x="62" y="34" width="38" height="30" rx="12" transform="rotate(14 62 34)" fill="#B84512" stroke="#7A2A08" stroke-width="2.5"/>
+    <!-- Chili Flakes & Herbs -->
+    <circle cx="24" cy="24" r="3" fill="#B91C1C"/>
+    <circle cx="58" cy="22" r="3" fill="#B91C1C"/>
+    <circle cx="42" cy="52" r="3" fill="#B91C1C"/>
+    <ellipse cx="38" cy="36" rx="8" ry="4" transform="rotate(-24 38 36)" fill="#4D9A38"/>
+    <ellipse cx="74" cy="48" rx="7" ry="4" transform="rotate(20 74 48)" fill="#4D9A38"/>
+    <!-- Sliced Red Shallots -->
+    <path d="M52 16C57 12 65 14 66 20" stroke="#A21CAF" stroke-width="3" stroke-linecap="round"/>
+    <path d="M26 56C31 52 38 54 39 60" stroke="#A21CAF" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <!-- Fresh Lime Wedge -->
+  <path d="M276 204C294 204 306 218 302 232L272 224L276 204Z" fill="#65A30D" stroke="#3F6212" stroke-width="2"/>
+  <path d="M278 209C290 210 298 218 296 227L275 222L278 209Z" fill="#ECFCCB"/>
+</svg>

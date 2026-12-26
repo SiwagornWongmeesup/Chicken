@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF3EA"/>
+  <ellipse cx="200" cy="252" rx="94" ry="18" fill="#EBD5C5"/>
+  <!-- Fries -->
+  <rect x="136" y="72" width="18" height="106" rx="6" transform="rotate(-14 136 72)" fill="#F3B226" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="160" y="54" width="19" height="120" rx="6" transform="rotate(-6 160 54)" fill="#FAD055" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="184" y="48" width="20" height="128" rx="6" fill="#F5BC34" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="208" y="54" width="19" height="122" rx="6" transform="rotate(6 208 54)" fill="#FAD055" stroke="#BD7B10" stroke-width="2.5"/>
+  <rect x="232" y="68" width="18" height="108" rx="6" transform="rotate(14 232 68)" fill="#E9A31E" stroke="#B0700D" stroke-width="2.5"/>
+  <!-- Red & White Striped Fry Cup -->
+  <path d="M132 142C162 162 238 162 268 142L252 246C250 253 244 258 237 258H163C156 258 150 253 148 246L132 142Z" fill="#C61B26"/>
+  <path d="M158 152L168 258H184L178 156L158 152Z" fill="#FFF9F5" opacity="0.22"/>
+  <path d="M222 156L216 258H232L242 152L222 156Z" fill="#FFF9F5" opacity="0.22"/>
+  <circle cx="200" cy="206" r="18" fill="#FFF9F5" opacity="0.92"/>
+  <path d="M193 206L198 211L208 200" stroke="#C61B26" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#FDF3EA"/>
+  <ellipse cx="200" cy="250" rx="122" ry="18" fill="#EBD5C5"/>
+  <!-- Crispy Popcorn Chicken Mound -->
+  <g stroke="#92460C" stroke-width="2.5">
+    <circle cx="152" cy="146" r="24" fill="#D97B1E"/>
+    <circle cx="192" cy="126" r="26" fill="#E68D27"/>
+    <circle cx="236" cy="142" r="24" fill="#D4741B"/>
+    <circle cx="174" cy="158" r="25" fill="#EA9730"/>
+    <circle cx="218" cy="160" r="26" fill="#DD8021"/>
+    <circle cx="256" cy="162" r="21" fill="#C96B16"/>
+    <circle cx="136" cy="166" r="21" fill="#C96B16"/>
+    <circle cx="204" cy="104" r="20" fill="#EE9E38"/>
+  </g>
+  <!-- Red Snack Box -->
+  <path d="M108 168H292L274 248C272 254 267 258 261 258H139C133 258 128 254 126 248L108 168Z" fill="#C61B26"/>
+  <path d="M138 168L148 258H166L160 168H138Z" fill="#FFF9F5" opacity="0.22"/>
+  <path d="M240 168L234 258H252L262 168H240Z" fill="#FFF9F5" opacity="0.22"/>
+</svg>
