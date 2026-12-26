@@ -2,31 +2,13 @@
 
 import Link from "next/link";
 import {
-  AlertTriangle,
   ChevronRight,
   ClipboardList,
-  Clock,
-  Flame,
   Home,
-  MessageCircle,
   ShoppingCart,
-  Store,
+  UserCircle2,
 } from "lucide-react";
 import { formatQueueCode } from "@/services/orderService";
-import {
-  getQueueStatusInfo,
-  getShopOpenStatus,
-  ORDER_STATUS_META,
-} from "@/services/shopService";
-
-const ORDER_STATUS_DOT_CLASS = {
-  pending: "bg-amber-500",
-  preparing: "bg-orange-500",
-  ready: "bg-sky-600",
-  delivering: "bg-line-green",
-  completed: "bg-line-green",
-  cancelled: "bg-brand-red",
-};
 
 export default function ShopHeader({
   shop,
@@ -36,250 +18,158 @@ export default function ShopHeader({
   latestOrder,
   activeTab,
   onSelectTab,
-  myOrdersCount,
 }) {
-  const latestStatusMeta = latestOrder
-    ? ORDER_STATUS_META[latestOrder.status] || ORDER_STATUS_META.pending
-    : null;
-  const openStatus = getShopOpenStatus(shop.isOpen);
-  const queueInfo = getQueueStatusInfo(activeQueueCount, shop.isOpen);
-
   return (
-    <>
-      {/* Site App Bar — disciplined proportions so 1024px+ stays cleanly on one row */}
-      <header className="sticky top-0 z-30 bg-brand-red text-white shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:py-4">
+    <header className="bg-[#C61B26] text-white">
+      {/* Top Crimson App Bar */}
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 pt-4 pb-6 sm:px-6 lg:py-10 ">
+        <div className="flex items-center gap-3 sm:gap-3.5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow-xs ring-1 ring-white/40 sm:h-[72px] sm:w-[72px] lg:h-20 lg:w-20">
+            <img
+              src="/images/logo.png"
+              alt={`โลโก้ร้าน ${shop.shopName}`}
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold leading-tight tracking-tight sm:text-2xl lg:text-3xl">
+              {shop.shopName}
+            </h1>
+            <p className="mt-0.5 text-sm leading-snug text-rose-100 sm:text-base">
+              {shop.tagline}
+            </p>
+          </div>
+        </div>
+
+        {/* Desktop Navigation Links */}
+        <nav className="hidden items-center gap-1 rounded-full bg-black/15 p-1 lg:flex">
           <button
             type="button"
             onClick={() => onSelectTab?.("home")}
-            className="flex shrink-0 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              activeTab === "home"
+                ? "bg-white text-[#C61B26] shadow-xs"
+                : "text-rose-50 hover:bg-white/10"
+            }`}
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 lg:h-12 lg:w-12">
-              <Flame className="h-5 w-5 text-amber-300 lg:h-6 lg:w-6" />
-            </span>
-            <span>
-              <span className="block text-lg font-bold leading-tight tracking-tight lg:text-2xl">
-                {shop.shopName}
-              </span>
-              <span className="block text-xs text-rose-100 lg:text-sm">
-                {shop.tagline}
-              </span>
-            </span>
+            <Home className="h-4 w-4" />
+            หน้าหลัก
           </button>
-
-          {/* Desktop Navigation — concise, no wrapping, zero fake Mock tabs */}
-          <nav
-            aria-label="เมนูหลัก"
-            className="hidden items-center gap-1 rounded-full bg-black/15 p-1 lg:flex"
+          <button
+            type="button"
+            onClick={() => onSelectTab?.("orders")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              activeTab === "orders"
+                ? "bg-white text-[#C61B26] shadow-xs"
+                : "text-rose-50 hover:bg-white/10"
+            }`}
           >
-            <button
-              type="button"
-              aria-current={activeTab === "home" ? "page" : undefined}
-              onClick={() => onSelectTab?.("home")}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-white ${
-                activeTab === "home"
-                  ? "bg-white text-brand-red shadow-xs"
-                  : "text-rose-50 hover:bg-white/10"
-              }`}
-            >
-              <Home className="h-4 w-4" />
-              หน้าหลัก
-            </button>
+            <ClipboardList className="h-4 w-4" />
+            คำสั่งซื้อ
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab?.("account")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              activeTab === "account"
+                ? "bg-white text-[#C61B26] shadow-xs"
+                : "text-rose-50 hover:bg-white/10"
+            }`}
+          >
+            <UserCircle2 className="h-4 w-4" />
+            บัญชีของฉัน
+          </button>
+        </nav>
 
-            <button
-              type="button"
-              aria-current={activeTab === "orders" ? "page" : undefined}
-              onClick={() => onSelectTab?.("orders")}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-white ${
-                activeTab === "orders"
-                  ? "bg-white text-brand-red shadow-xs"
-                  : "text-rose-50 hover:bg-white/10"
-              }`}
+        {/* Cart Button (visible on mobile/tablet; on desktop shows badge & opens drawer if clicked) */}
+        <div className="flex items-center gap-2.5">
+          {latestOrder && (
+            <Link
+              href={`/orders/${latestOrder.trackingToken}`}
+              className="hidden items-center gap-2 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 lg:inline-flex"
             >
-              <ClipboardList className="h-4 w-4" />
-              ออเดอร์ของฉัน
-              {myOrdersCount > 0 && (
-                <span className="rounded-full bg-amber-300 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-stone-900">
-                  {myOrdersCount}
-                </span>
-              )}
-            </button>
-
-            <a
-              href={shop.lineOaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-rose-50 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
-            >
-              <MessageCircle className="h-4 w-4" />
-              ทักไลน์ร้าน
-            </a>
-          </nav>
-
-          {/* Right action: Latest order pill on desktop / Cart button on mobile */}
-          <div className="flex shrink-0 items-center gap-2">
-            {latestOrder && (
-              <Link
-                href={`/orders/${latestOrder.trackingToken}`}
-                className="hidden items-center gap-2 whitespace-nowrap rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25 lg:inline-flex"
-              >
-                <span className="rounded-md bg-amber-300 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-stone-900">
-                  คิว #{formatQueueCode(latestOrder.queueNumber)}
-                </span>
-                <span>{latestStatusMeta?.shortLabel}</span>
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={onOpenCart}
-              aria-label={`เปิดตะกร้าสินค้า (${cartCount} รายการ)`}
-              className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 active:scale-95 lg:hidden"
-            >
-              <ShoppingCart className="h-5 w-5" />
-              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-300 px-1 text-[11px] font-bold tabular-nums text-stone-900 shadow-xs">
-                {cartCount}
+              <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-stone-900">
+                #{formatQueueCode(latestOrder.queueNumber)}
               </span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Storefront Hero Strip (outside <header> for clean landmarks, single queue indicator) */}
-      <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 lg:pt-6">
-        <div
-          className={`overflow-hidden rounded-3xl border bg-white shadow-xs ${
-            shop.isOpen ? "border-rose-200/70" : "border-stone-300"
-          }`}
-        >
-          {/* Prominent Storefront Open / Closed Signboard (driven by shop.isOpen from backend) */}
-          {shop.isOpen ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-2 bg-line-green px-4 py-2.5 text-white sm:px-6"
-            >
-              <div className="flex items-center gap-2">
-                <Store className="h-4 w-4 shrink-0 text-amber-200" />
-                <span className="text-sm font-bold tracking-tight">
-                  {openStatus.headline}
-                </span>
-              </div>
-              <span className="text-xs font-medium text-white/95 sm:text-sm">
-                {openStatus.detail}
-              </span>
-            </div>
-          ) : (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-3 bg-stone-900 px-4 py-3 text-white sm:px-6"
-            >
-              <div className="flex items-start gap-2.5 sm:items-center">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300 sm:mt-0" />
-                <div className="space-y-0.5">
-                  <p className="text-sm font-bold tracking-tight text-white">
-                    {openStatus.headline}
-                  </p>
-                  <p className="text-xs text-stone-200">{openStatus.detail}</p>
-                </div>
-              </div>
-              <a
-                href={shop.lineOaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-line-green px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-                สอบถามทาง LINE
-              </a>
-            </div>
+              ติดตามออเดอร์ล่าสุด
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
           )}
 
-          <div className="grid grid-cols-1 items-center gap-4 p-4 sm:grid-cols-12 sm:p-6">
-            <div className="space-y-3 sm:col-span-7 lg:col-span-8">
-              <h1 className="text-xl font-bold leading-snug text-stone-900 sm:text-2xl lg:text-3xl">
-                {shop.heroTitle}
-              </h1>
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label="เปิดตะกร้าสินค้า"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 active:scale-95 lg:hidden"
+          >
+            <ShoppingCart className="h-5 w-5" />
+            <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 text-[11px] font-bold text-stone-900 shadow-xs">
+              {cartCount}
+            </span>
+          </button>
+        </div>
+      </div>
 
-              {shop.announcement && (
-                <p className="max-w-xl text-xs leading-relaxed text-stone-600 sm:text-sm">
-                  {shop.announcement}
-                </p>
-              )}
+      {/* Curved Warm Cream Hero Banner */}
+      <div className="rounded-t-[28px] bg-[#FFF9F5] text-stone-900 lg:rounded-t-none">
+        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 lg:pt-6">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FDECE7] via-[#FFF4EE] to-[#FDE2DE] px-5 py-5 shadow-xs ring-1 ring-rose-200/60 sm:px-7 sm:py-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="relative z-10 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#C61B26] ring-1 ring-rose-200">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        shop.isOpen ? "bg-emerald-500 animate-pulse" : "bg-stone-400"
+                      }`}
+                    />
+                    {shop.isOpen ? "เปิดรับออเดอร์ • จัดส่งเท่านั้น" : "ปิดรับออเดอร์ชั่วคราว"}
+                  </span>
+                </div>
 
-              {/* Clean bottom meta row separated by | — no pill badges */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-brand-sand pt-3 text-xs sm:text-sm">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-stone-800">
-                  <span
-                    aria-hidden="true"
-                    className={`h-2 w-2 rounded-full ${
-                      shop.isOpen ? "bg-line-green" : "bg-stone-400"
-                    }`}
-                  />
-                  {openStatus.shortLabel}
-                </span>
+                <h2 className="whitespace-pre-line text-xl font-bold leading-snug text-stone-900 sm:text-3xl lg:whitespace-normal">
+                  {shop.heroTitle.replace("\n", " ")}
+                </h2>
 
-                <span aria-hidden="true" className="text-stone-300">
-                  |
-                </span>
-
-                <span
-                  className={`inline-flex items-center gap-1.5 tabular-nums ${
-                    queueInfo.state === "busy"
-                      ? "font-semibold text-brand-red"
-                      : queueInfo.state === "idle"
-                        ? "font-medium text-stone-700"
-                        : "font-medium text-stone-500"
-                  }`}
-                >
-                  <Clock className="h-3.5 w-3.5 shrink-0" />
-                  {queueInfo.label}
-                </span>
               </div>
-            </div>
 
-            <div className="sm:col-span-5 lg:col-span-4">
-              <div className="aspect-[16/9] overflow-hidden rounded-2xl border border-rose-100 bg-brand-cream sm:aspect-[4/3]">
-                <img
-                  src={shop.heroImageUrl}
-                  alt={`เมนูซิกเนเจอร์ของร้าน ${shop.shopName}`}
-                  className="h-full w-full object-cover"
-                />
+              <div className="flex items-center sm:justify-end">
+                <div className="flex w-full items-center justify-between rounded-2xl bg-white/85 px-4 py-2.5 shadow-xs ring-1 ring-rose-100 sm:block sm:w-auto sm:min-w-[104px] sm:px-5 sm:py-3.5 sm:text-center">
+                  <p className="text-xs font-semibold text-stone-600 sm:text-[11px] sm:text-stone-500">
+                    คิวก่อนหน้า
+                  </p>
+                  <div className="flex items-baseline gap-1.5 sm:mt-0.5 sm:block">
+                    <span className="text-2xl font-extrabold leading-none tabular-nums text-[#C61B26] sm:block sm:text-3xl">
+                      {activeQueueCount}
+                    </span>
+                    <span className="text-xs font-medium text-stone-500 sm:mt-0.5 sm:block sm:text-[11px]">
+                      ออเดอร์
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Mobile/Tablet latest-order shortcut — clean inline row, no stacked pills */}
-        {latestOrder && (
-          <Link
-            href={`/orders/${latestOrder.trackingToken}`}
-            className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-brand-sand bg-white px-4 py-3 text-sm text-stone-900 shadow-xs transition hover:border-rose-200 hover:bg-brand-cream lg:hidden"
-          >
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
-                <span className="font-bold tabular-nums text-brand-red">
-                  คิว #{formatQueueCode(latestOrder.queueNumber)}
+          {/* Mobile/Tablet quick latest-order pill */}
+          {latestOrder && (
+            <Link
+              href={`/orders/${latestOrder.trackingToken}`}
+              className="mt-3 flex items-center justify-between rounded-2xl bg-[#FDEAEA] px-4 py-2.5 text-sm text-stone-900 ring-1 ring-rose-200/80 transition hover:bg-rose-100 lg:hidden"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="rounded-lg bg-[#C61B26] px-2 py-0.5 text-xs font-bold text-white">
+                  #{formatQueueCode(latestOrder.queueNumber)}
                 </span>
-                <span aria-hidden="true" className="text-stone-300">
-                  |
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-stone-800">
-                  <span
-                    aria-hidden="true"
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      ORDER_STATUS_DOT_CLASS[latestOrder.status] || "bg-amber-500"
-                    }`}
-                  />
-                  {latestStatusMeta?.shortLabel}
+                <span className="text-xs font-semibold text-stone-800 sm:text-sm">
+                  ติดตามสถานะออเดอร์ล่าสุดของคุณ
                 </span>
               </div>
-              <p className="text-xs text-stone-500">แตะเพื่อติดตามสถานะออเดอร์ของคุณ</p>
-            </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
-          </Link>
-        )}
-      </section>
-    </>
+              <ChevronRight className="h-4 w-4 text-[#C61B26]" />
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
   );
 }

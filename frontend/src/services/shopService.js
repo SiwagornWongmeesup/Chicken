@@ -60,7 +60,6 @@ const MOCK_SHOP_SETTINGS = {
   transferNote: "โอนยอดตามจริงและแนบสลิปให้ชัดเจน เพื่อให้ร้านตรวจและเริ่มทำคิวให้ทันที",
   lineOaUrl: "https://line.me/R/ti/p/@luckyahome",
   deliveryFee: 0,
-  announcement: "จัดส่งถึงหอพักและบ้านอย่างเดียว • ทำสดใหม่ตามลำดับคิวหลังแนบสลิป",
 };
 
 const MOCK_CATEGORIES = [

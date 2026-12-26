@@ -14,6 +14,7 @@ import MenuSection from "@/components/customer/MenuSection";
 import MenuItemModal from "@/components/customer/MenuItemModal";
 import CartDrawer from "@/components/customer/CartDrawer";
 import CheckoutModal from "@/components/customer/CheckoutModal";
+import ScrollToTopButton from "@/components/customer/ScrollToTopButton";
 import { useCart } from "@/hooks/useCart";
 import {
   findMenuItemById,
@@ -352,6 +353,16 @@ export default function HomePage() {
           </button>
         </div>
       </nav>
+
+      <ScrollToTopButton
+        hasFloatingCartBar={items.length > 0 && !isCartOpen}
+        isOverlayOpen={
+          Boolean(activeMenuItem) ||
+          isCartOpen ||
+          isCheckoutOpen ||
+          activeTab === "orders"
+        }
+      />
     </div>
   );
 }

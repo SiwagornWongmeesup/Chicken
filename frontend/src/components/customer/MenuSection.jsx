@@ -32,8 +32,8 @@ export default function MenuSection({
         </span>
       </div>
 
-      {/* Category Filter Pills — accessible aria-pressed + >=40px tap height */}
-      <div className="sticky top-[64px] z-10 -mx-4 mb-4 bg-brand-cream/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none">
+      {/* Category Filter Pills — non-sticky so it scrolls naturally without covering dish images */}
+      <div className="mb-4">
         <div className="flex flex-nowrap gap-2 overflow-x-auto pb-0.5 lg:flex-wrap lg:overflow-visible">
           <button
             type="button"
