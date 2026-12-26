@@ -1,7 +1,9 @@
 require("dotenv/config");
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const shopRoutes = require("./routes/shopRoutes");
+const orderRoutes = require("./routes/orderRoutes");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -12,7 +14,8 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "8mb" }));
+app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -23,8 +26,16 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api", shopRoutes);
+app.use("/api", orderRoutes);
 
 app.use((err, _req, res, _next) => {
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({
+      ok: false,
+      error: "ขนาดไฟล์รูปสลิปใหญ่เกินไป (รองรับไม่เกิน 5 MB)",
+    });
+  }
+
   const statusCode = Number(err?.statusCode) || 500;
   const message =
     statusCode >= 500
@@ -35,7 +46,7 @@ app.use((err, _req, res, _next) => {
     console.error("[API Error]", err);
   }
 
-  res.status(statusCode).json({
+  return res.status(statusCode).json({
     ok: false,
     error: message,
   });
