@@ -31,3 +31,7 @@ next-env.d.ts
 
 # local uploads
 backend/uploads/
+
+# local AI agent skills
+.agent/
+.agents/
