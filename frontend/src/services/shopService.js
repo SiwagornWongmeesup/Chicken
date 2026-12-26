@@ -479,6 +479,29 @@ const MOCK_MENU_ITEMS = RAW_MENU_DEFINITIONS.map(({ optionsConfig, ...item }) =>
   }),
 }));
 
+export const DELIVERY_ZONES = [
+  {
+    id: "nearby",
+    label: "ซอยมัณฑนา / ซอยเปรมฤทัย",
+    description: "ส่งฟรีในพื้นที่ใกล้เคียง",
+    fee: 0,
+  },
+  {
+    id: "kittinakorn",
+    label: "โซนกิตตินคร",
+    description: "มีค่าจัดส่งเพิ่มเติม",
+    fee: 20,
+  },
+];
+
+export function getDeliveryZoneById(zoneId) {
+  return DELIVERY_ZONES.find((zone) => zone.id === zoneId) || DELIVERY_ZONES[0];
+}
+
+export function calculateDeliveryFee(zoneId) {
+  return getDeliveryZoneById(zoneId).fee;
+}
+
 export function getShopSettings() {
   return MOCK_SHOP_SETTINGS;
 }

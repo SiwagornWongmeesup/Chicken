@@ -1,4 +1,9 @@
-import { getShopSettings, resolveOrderItemsFromCatalog } from "./shopService";
+import {
+  calculateDeliveryFee,
+  getDeliveryZoneById,
+  getShopSettings,
+  resolveOrderItemsFromCatalog,
+} from "./shopService";
 
 // Mock order service using localStorage so customer checkout, tracking & reviews work end-to-end.
 // Later, swap these functions to call Express endpoints (/api/orders, /api/orders/:token, /api/queue).
@@ -289,7 +294,8 @@ export async function createOrder(payload) {
   }
 
   const { resolvedItems, subtotalAmount } = resolveOrderItemsFromCatalog(payload.items);
-  const deliveryFee = shop.deliveryFee;
+  const deliveryZone = getDeliveryZoneById(payload.deliveryZone);
+  const deliveryFee = calculateDeliveryFee(deliveryZone.id);
   const totalAmount = subtotalAmount + deliveryFee;
 
   const today = getTodayDateTH();
@@ -307,6 +313,8 @@ export async function createOrder(payload) {
     customerName,
     customerPhone,
     deliveryAddress,
+    deliveryZone: deliveryZone.id,
+    deliveryZoneLabel: deliveryZone.label,
     customerNote,
     subtotalAmount,
     deliveryFee,

@@ -16,7 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { getSavedCustomerProfile, isValidThaiPhone } from "@/services/orderService";
-import { formatSelectedOptionsSummary } from "@/services/shopService";
+import {
+  calculateDeliveryFee,
+  DELIVERY_ZONES,
+  formatSelectedOptionsSummary,
+} from "@/services/shopService";
 
 export default function CheckoutModal({
   shop,
@@ -37,6 +41,7 @@ export default function CheckoutModal({
     () => getSavedCustomerProfile().deliveryAddress || ""
   );
   const [customerNote, setCustomerNote] = useState("");
+  const [deliveryZoneId, setDeliveryZoneId] = useState(DELIVERY_ZONES[0].id);
   const [slipPreviewUrl, setSlipPreviewUrl] = useState("");
   const [slipFileName, setSlipFileName] = useState("");
   const [copyStatus, setCopyStatus] = useState("idle"); // idle | copied | failed
@@ -45,6 +50,9 @@ export default function CheckoutModal({
 
   const copyTimerRef = useRef(null);
   const errorRef = useRef(null);
+
+  const deliveryFee = calculateDeliveryFee(deliveryZoneId);
+  const payableTotalAmount = (summary.subtotal ?? 0) + deliveryFee;
 
   const hasSlipOrNote = Boolean(slipPreviewUrl || customerNote.trim());
 
@@ -151,6 +159,7 @@ export default function CheckoutModal({
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         deliveryAddress: deliveryAddress.trim(),
+        deliveryZone: deliveryZoneId,
         customerNote: customerNote.trim(),
         slipImageUrl: slipPreviewUrl,
       });
@@ -208,8 +217,66 @@ export default function CheckoutModal({
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {/* Left Column: Bank Transfer + Slip Upload */}
             <div className="space-y-4">
-              <div className="space-y-2.5">
-                <p className="text-base font-bold text-stone-900">1. โอนเงินตามยอดสุทธิ</p>
+              <div className="space-y-3">
+                <p className="text-base font-bold text-stone-900">
+                  1. เลือกโซนจัดส่งและโอนเงินตามยอดสุทธิ
+                </p>
+
+                {/* Delivery Zone Selector — updates delivery fee & payable total immediately */}
+                <div
+                  role="radiogroup"
+                  aria-label="เลือกโซนจัดส่ง"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                >
+                  {DELIVERY_ZONES.map((zone) => {
+                    const isSelected = deliveryZoneId === zone.id;
+                    return (
+                      <button
+                        key={zone.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => setDeliveryZoneId(zone.id)}
+                        className={`flex items-start justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-red ${
+                          isSelected
+                            ? "border-brand-red bg-brand-cream ring-1 ring-brand-red"
+                            : "border-stone-200 bg-white hover:border-stone-300"
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                              isSelected
+                                ? "border-brand-red bg-brand-red"
+                                : "border-stone-300 bg-white"
+                            }`}
+                          >
+                            {isSelected && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold leading-snug text-stone-900">
+                              {zone.label}
+                            </p>
+                            <p className="mt-0.5 text-xs text-stone-500">
+                              {zone.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`shrink-0 text-xs font-bold tabular-nums ${
+                            zone.fee === 0 ? "text-line-green" : "text-brand-red"
+                          }`}
+                        >
+                          {zone.fee === 0 ? "ส่งฟรี" : `+${zone.fee}.-`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
                 <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
                   <div className="flex items-start gap-3">
@@ -286,17 +353,19 @@ export default function CheckoutModal({
                       ))}
                     </ul>
                     <div className="mt-2.5 space-y-1 border-t border-stone-200 pt-2.5">
-                      {summary.deliveryFee > 0 && (
-                        <div className="flex justify-between">
-                          <span>ค่าจัดส่ง</span>
-                          <span className="font-semibold tabular-nums">
-                            {summary.deliveryFee}.-
-                          </span>
-                        </div>
-                      )}
+                      <div className="flex justify-between text-xs text-stone-600">
+                        <span>ค่าจัดส่ง</span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            deliveryFee === 0 ? "text-line-green" : "text-stone-900"
+                          }`}
+                        >
+                          {deliveryFee === 0 ? "ส่งฟรี" : `+${deliveryFee}.-`}
+                        </span>
+                      </div>
                       <div className="flex justify-between text-base font-bold text-brand-red">
                         <span>ยอดโอนสุทธิ</span>
-                        <span className="tabular-nums">{summary.totalAmount}.-</span>
+                        <span className="tabular-nums">{payableTotalAmount}.-</span>
                       </div>
                     </div>
                   </div>
@@ -473,7 +542,7 @@ export default function CheckoutModal({
                 >
                   {isSubmitting
                     ? "กำลังส่งออเดอร์..."
-                    : `ยืนยันการสั่งซื้อ • ${summary.totalAmount}.-`}
+                    : `ยืนยันการสั่งซื้อ • ${payableTotalAmount}.-`}
                 </button>
               </div>
             </div>
