@@ -1,146 +1,19 @@
-import {
-  calculateDeliveryFee,
-  getDeliveryZoneById,
-  getShopSettings,
-  resolveOrderItemsFromCatalog,
-} from "./shopService";
+import { apiRequest, resolveAssetUrl } from "./apiClient";
 
-// Mock order service using localStorage so customer checkout, tracking & reviews work end-to-end.
-// Later, swap these functions to call Express endpoints (/api/orders, /api/orders/:token, /api/queue).
-
-const ORDERS_STORAGE_KEY = "luckyahome_mock_orders_v3";
 const MY_TOKENS_STORAGE_KEY = "luckyahome_my_order_tokens_v1";
 const LATEST_TOKEN_STORAGE_KEY = "luckyahome_latest_order_token_v3";
 const PROFILE_STORAGE_KEY = "luckyahome_mock_profile_v1";
 
-// Active kitchen queue statuses (matches PLAN.md: pending + preparing)
-const ACTIVE_QUEUE_STATUSES = new Set(["pending", "preparing"]);
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function getTodayDateTH() {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Bangkok",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function createInitialMockOrders(today) {
-  const now = Date.now();
-  return [
-    {
-      id: 1,
-      orderDate: today,
-      queueNumber: 1,
-      trackingToken: "seed-queue-001",
-      customerName: "ลูกค้าคิวที่ 1",
-      customerPhone: "081-000-0001",
-      deliveryAddress: "โซนหอพัก A",
-      customerNote: "",
-      subtotalAmount: 69,
-      deliveryFee: 0,
-      totalAmount: 69,
-      slipImageUrl: null,
-      status: "preparing",
-      cancelReason: null,
-      review: null,
-      createdAt: new Date(now - 18 * 60 * 1000).toISOString(),
-      statusTimestamps: {
-        pending: new Date(now - 18 * 60 * 1000).toISOString(),
-        preparing: new Date(now - 15 * 60 * 1000).toISOString(),
-      },
-      items: [],
-    },
-    {
-      id: 2,
-      orderDate: today,
-      queueNumber: 2,
-      trackingToken: "seed-queue-002",
-      customerName: "ลูกค้าคิวที่ 2",
-      customerPhone: "081-000-0002",
-      deliveryAddress: "โซนหอพัก B",
-      customerNote: "",
-      subtotalAmount: 108,
-      deliveryFee: 0,
-      totalAmount: 108,
-      slipImageUrl: null,
-      status: "preparing",
-      cancelReason: null,
-      review: null,
-      createdAt: new Date(now - 11 * 60 * 1000).toISOString(),
-      statusTimestamps: {
-        pending: new Date(now - 11 * 60 * 1000).toISOString(),
-        preparing: new Date(now - 9 * 60 * 1000).toISOString(),
-      },
-      items: [],
-    },
-    {
-      id: 3,
-      orderDate: today,
-      queueNumber: 3,
-      trackingToken: "seed-queue-003",
-      customerName: "ลูกค้าคิวที่ 3",
-      customerPhone: "081-000-0003",
-      deliveryAddress: "โซนหอพัก C",
-      customerNote: "",
-      subtotalAmount: 129,
-      deliveryFee: 0,
-      totalAmount: 129,
-      slipImageUrl: null,
-      status: "pending",
-      cancelReason: null,
-      review: null,
-      createdAt: new Date(now - 4 * 60 * 1000).toISOString(),
-      statusTimestamps: {
-        pending: new Date(now - 4 * 60 * 1000).toISOString(),
-      },
-      items: [],
-    },
-  ];
-}
-
-function readStoredOrders() {
-  const today = getTodayDateTH();
-  if (typeof window === "undefined") {
-    return createInitialMockOrders(today);
-  }
-
-  try {
-    const raw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (!raw) {
-      const seeded = createInitialMockOrders(today);
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      const seeded = createInitialMockOrders(today);
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    return parsed;
-  } catch {
-    return createInitialMockOrders(today);
-  }
-}
-
-function saveStoredOrders(orders) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-  } catch {
-    // Fallback when large Base64 slip images exceed localStorage ~5MB quota:
-    // strip older slip previews first so the newly created order never crashes checkout.
-    try {
-      const compacted = orders.map((order, idx) =>
-        idx === orders.length - 1 ? order : { ...order, slipImageUrl: null }
-      );
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(compacted));
-    } catch {
-      const withoutSlips = orders.map((order) => ({ ...order, slipImageUrl: null }));
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(withoutSlips));
-    }
-  }
+function normalizeOrder(order) {
+  if (!order) return null;
+  return {
+    ...order,
+    slipImageUrl: resolveAssetUrl(order.slipImageUrl),
+    items: Array.isArray(order.items) ? order.items : [],
+  };
 }
 
 function readMyOrderTokens() {
@@ -154,41 +27,55 @@ function readMyOrderTokens() {
   }
 }
 
-function recordMyOrderToken(token) {
+function writeMyOrderTokens(tokens) {
   if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(MY_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function recordMyOrderToken(token) {
+  if (typeof window === "undefined" || !token) return;
   try {
     const current = readMyOrderTokens();
     const next = [token, ...current.filter((t) => t !== token)].slice(0, 20);
-    window.localStorage.setItem(MY_TOKENS_STORAGE_KEY, JSON.stringify(next));
+    writeMyOrderTokens(next);
     window.localStorage.setItem(LATEST_TOKEN_STORAGE_KEY, token);
   } catch {
     // Ignore storage errors
   }
 }
 
-function generateTrackingToken() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
+function removeStaleOrderTokens(staleTokens) {
+  if (typeof window === "undefined" || staleTokens.size === 0) return;
+  try {
+    const remaining = readMyOrderTokens().filter((t) => !staleTokens.has(t));
+    writeMyOrderTokens(remaining);
+
+    const latest = window.localStorage.getItem(LATEST_TOKEN_STORAGE_KEY);
+    if (latest && staleTokens.has(latest)) {
+      if (remaining.length > 0) {
+        window.localStorage.setItem(LATEST_TOKEN_STORAGE_KEY, remaining[0]);
+      } else {
+        window.localStorage.removeItem(LATEST_TOKEN_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage errors
   }
-  return `ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function formatQueueCode(queueNumber) {
   return String(queueNumber).padStart(3, "0");
 }
 
-export function getActiveQueueCount() {
-  const today = getTodayDateTH();
-  const orders = readStoredOrders();
-  return orders.filter(
-    (order) => order.orderDate === today && ACTIVE_QUEUE_STATUSES.has(order.status)
-  ).length;
-}
-
 export function getLatestOrderToken() {
   if (typeof window === "undefined") return null;
   try {
-    return window.localStorage.getItem(LATEST_TOKEN_STORAGE_KEY);
+    const token = window.localStorage.getItem(LATEST_TOKEN_STORAGE_KEY);
+    return token && UUID_REGEX.test(token) ? token : null;
   } catch {
     return null;
   }
@@ -224,39 +111,6 @@ export function saveCustomerProfile(profile) {
 }
 
 /**
- * Privacy-safe: only returns orders placed from THIS device (never exposes other customers' orders).
- */
-export function getMyOrders() {
-  const myTokens = new Set(readMyOrderTokens());
-  if (myTokens.size === 0) return [];
-  const orders = readStoredOrders();
-  return orders
-    .filter((order) => myTokens.has(order.trackingToken))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-}
-
-export function getOrderByToken(token) {
-  if (!token) return null;
-  const orders = readStoredOrders();
-  const order = orders.find((item) => item.trackingToken === token);
-  if (!order) return null;
-
-  const queuesAhead = ACTIVE_QUEUE_STATUSES.has(order.status)
-    ? orders.filter(
-        (other) =>
-          other.orderDate === order.orderDate &&
-          other.queueNumber < order.queueNumber &&
-          ACTIVE_QUEUE_STATUSES.has(other.status)
-      ).length
-    : 0;
-
-  return {
-    ...order,
-    queuesAhead,
-  };
-}
-
-/**
  * Validates Thai phone numbers (9-10 digits starting with 0 after stripping spaces/hyphens).
  */
 export function isValidThaiPhone(phone) {
@@ -265,18 +119,77 @@ export function isValidThaiPhone(phone) {
 }
 
 /**
- * Payload contract follows server-authoritative pricing:
- * items only pass { menuItemId, selectedOptionIds, quantity, itemNote }.
+ * Fetches a single order by tracking token from GET /api/orders/:token.
+ * Returns null if the token is invalid or does not exist (404).
  */
-export async function createOrder(payload) {
-  const shop = getShopSettings();
-  if (!shop.isOpen) {
-    throw new Error("ขณะนี้ร้านปิดรับออเดอร์ชั่วคราว");
+export async function getOrderByToken(token) {
+  if (!token || typeof token !== "string" || !UUID_REGEX.test(token)) {
+    return null;
   }
 
+  try {
+    const data = await apiRequest(`/api/orders/${encodeURIComponent(token)}`);
+    return normalizeOrder(data.order);
+  } catch (err) {
+    if (err?.status === 404) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Privacy-safe: only fetches orders whose tracking tokens were saved on THIS device.
+ */
+export async function getMyOrders() {
+  const storedTokens = readMyOrderTokens();
+  if (storedTokens.length === 0) return [];
+
+  const staleTokens = new Set();
+  const validTokens = [];
+
+  for (const token of storedTokens) {
+    if (typeof token === "string" && UUID_REGEX.test(token)) {
+      validTokens.push(token);
+    } else {
+      staleTokens.add(token);
+    }
+  }
+
+  const results = await Promise.allSettled(
+    validTokens.map(async (token) => ({
+      token,
+      order: await getOrderByToken(token),
+    }))
+  );
+
+  const orders = [];
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      if (result.value.order) {
+        orders.push(result.value.order);
+      } else {
+        staleTokens.add(result.value.token);
+      }
+    }
+  }
+
+  if (staleTokens.size > 0) {
+    removeStaleOrderTokens(staleTokens);
+  }
+
+  return orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+/**
+ * Submits an order to POST /api/orders.
+ * Backend validates catalog prices, delivery zone fee, and slip upload authoritatively.
+ */
+export async function createOrder(payload) {
   const customerName = (payload.customerName || "").trim();
   const customerPhone = (payload.customerPhone || "").trim();
   const deliveryAddress = (payload.deliveryAddress || "").trim();
+  const deliveryZone = payload.deliveryZone || "nearby";
   const customerNote = (payload.customerNote || "").trim();
   const slipImageUrl = payload.slipImageUrl || "";
 
@@ -293,73 +206,42 @@ export async function createOrder(payload) {
     throw new Error("ไม่มีรายการอาหารในตะกร้า");
   }
 
-  const { resolvedItems, subtotalAmount } = resolveOrderItemsFromCatalog(payload.items);
-  const deliveryZone = getDeliveryZoneById(payload.deliveryZone);
-  const deliveryFee = calculateDeliveryFee(deliveryZone.id);
-  const totalAmount = subtotalAmount + deliveryFee;
+  const data = await apiRequest("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({
+      customerName,
+      customerPhone,
+      deliveryAddress,
+      deliveryZone,
+      customerNote,
+      slipImageUrl,
+      items: payload.items,
+    }),
+  });
 
-  const today = getTodayDateTH();
-  const existingOrders = readStoredOrders();
-  const todayOrders = existingOrders.filter((o) => o.orderDate === today);
-  const maxQueue = todayOrders.reduce((max, o) => Math.max(max, o.queueNumber), 0);
-  const createdAt = new Date().toISOString();
-  const trackingToken = generateTrackingToken();
-
-  const newOrder = {
-    id: existingOrders.reduce((max, o) => Math.max(max, o.id), 0) + 1,
-    orderDate: today,
-    queueNumber: maxQueue + 1,
-    trackingToken,
-    customerName,
-    customerPhone,
-    deliveryAddress,
-    deliveryZone: deliveryZone.id,
-    deliveryZoneLabel: deliveryZone.label,
-    customerNote,
-    subtotalAmount,
-    deliveryFee,
-    totalAmount,
-    slipImageUrl,
-    status: "pending",
-    cancelReason: null,
-    review: null,
-    createdAt,
-    statusTimestamps: {
-      pending: createdAt,
-    },
-    items: resolvedItems,
-  };
-
-  const updatedOrders = [...existingOrders, newOrder];
-  saveStoredOrders(updatedOrders);
+  const createdOrder = normalizeOrder(data.order);
   saveCustomerProfile({ customerName, customerPhone, deliveryAddress });
-  recordMyOrderToken(trackingToken);
+  recordMyOrderToken(createdOrder.trackingToken);
 
-  return getOrderByToken(trackingToken);
+  return createdOrder;
 }
 
+/**
+ * Submits a customer review to POST /api/orders/:token/review.
+ */
 export async function submitOrderReview(token, { rating, comment }) {
   const numericRating = Number(rating);
   if (!numericRating || numericRating < 1 || numericRating > 5) {
     throw new Error("กรุณาให้คะแนน 1 ถึง 5 ดาว");
   }
 
-  const orders = readStoredOrders();
-  const targetIndex = orders.findIndex((item) => item.trackingToken === token);
-  if (targetIndex === -1) {
-    throw new Error("ไม่พบคำสั่งซื้อนี้");
-  }
+  const data = await apiRequest(`/api/orders/${encodeURIComponent(token)}/review`, {
+    method: "POST",
+    body: JSON.stringify({
+      rating: numericRating,
+      comment: (comment || "").trim(),
+    }),
+  });
 
-  const review = {
-    rating: numericRating,
-    comment: (comment || "").trim(),
-    createdAt: new Date().toISOString(),
-  };
-
-  const updated = orders.map((order, idx) =>
-    idx === targetIndex ? { ...order, review } : order
-  );
-  saveStoredOrders(updated);
-
-  return getOrderByToken(token);
+  return normalizeOrder(data.order);
 }

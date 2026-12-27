@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp as ArrowUpIcon } from "lucide-react";
 
 const SHOW_AFTER_SCROLL_Y = 120;
 
@@ -47,7 +47,7 @@ export default function ScrollToTopButton({
           : "bottom-[calc(5rem+env(safe-area-inset-bottom))]"
       }`}
     >
-      <ArrowUp className="h-5 w-5" />
+      <ArrowUpIcon className="h-5 w-5" />
     </button>
   );
 }

@@ -2,18 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertCircle,
-  Check,
-  Copy,
-  CreditCard,
-  Home,
-  ImagePlus,
-  MessageCircle,
-  Phone,
-  ShieldCheck,
-  Trash2,
-  User,
-  X,
+  AlertCircle as AlertCircleIcon,
+  Check as CheckIcon,
+  Copy as CopyIcon,
+  CreditCard as CreditCardIcon,
+  Home as HomeIcon,
+  ImagePlus as ImageUploadIcon,
+  MessageCircle as MessageCircleIcon,
+  Phone as PhoneIcon,
+  ShieldCheck as ShieldCheckIcon,
+  Trash2 as TrashIcon,
+  User as UserIcon,
+  X as CloseIcon,
 } from "lucide-react";
 import { getSavedCustomerProfile, isValidThaiPhone } from "@/services/orderService";
 import {
@@ -24,12 +24,18 @@ import {
 
 export default function CheckoutModal({
   shop,
+  deliveryZones = DELIVERY_ZONES,
   items,
   summary,
   activeQueueCount,
   onClose,
   onSubmitOrder,
 }) {
+  const zones =
+    Array.isArray(deliveryZones) && deliveryZones.length > 0
+      ? deliveryZones
+      : DELIVERY_ZONES;
+
   // Read saved profile lazily ONCE on mount (never on every keystroke)
   const [customerName, setCustomerName] = useState(
     () => getSavedCustomerProfile().customerName || ""
@@ -41,7 +47,7 @@ export default function CheckoutModal({
     () => getSavedCustomerProfile().deliveryAddress || ""
   );
   const [customerNote, setCustomerNote] = useState("");
-  const [deliveryZoneId, setDeliveryZoneId] = useState(DELIVERY_ZONES[0].id);
+  const [deliveryZoneId, setDeliveryZoneId] = useState(zones[0].id);
   const [slipPreviewUrl, setSlipPreviewUrl] = useState("");
   const [slipFileName, setSlipFileName] = useState("");
   const [copyStatus, setCopyStatus] = useState("idle"); // idle | copied | failed
@@ -51,7 +57,7 @@ export default function CheckoutModal({
   const copyTimerRef = useRef(null);
   const errorRef = useRef(null);
 
-  const deliveryFee = calculateDeliveryFee(deliveryZoneId);
+  const deliveryFee = calculateDeliveryFee(deliveryZoneId, zones);
   const payableTotalAmount = (summary.subtotal ?? 0) + deliveryFee;
 
   const hasSlipOrNote = Boolean(slipPreviewUrl || customerNote.trim());
@@ -189,7 +195,7 @@ export default function CheckoutModal({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <CreditCard className="h-5 w-5 text-brand-red" />
+            <CreditCardIcon className="h-5 w-5 text-brand-red" />
             <div>
               <h2 id="checkout-modal-title" className="text-lg font-bold text-stone-900">
                 ชำระเงินและที่อยู่จัดส่ง
@@ -209,7 +215,7 @@ export default function CheckoutModal({
             aria-label="ปิดหน้าชำระเงิน"
             className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-brand-red"
           >
-            <X className="h-5 w-5" />
+            <CloseIcon className="h-5 w-5" />
           </button>
         </div>
 
@@ -228,7 +234,7 @@ export default function CheckoutModal({
                   aria-label="เลือกโซนจัดส่ง"
                   className="grid grid-cols-1 gap-2 sm:grid-cols-2"
                 >
-                  {DELIVERY_ZONES.map((zone) => {
+                  {zones.map((zone) => {
                     const isSelected = deliveryZoneId === zone.id;
                     return (
                       <button
@@ -301,12 +307,12 @@ export default function CheckoutModal({
                     >
                       {copyStatus === "copied" ? (
                         <>
-                          <Check className="h-4 w-4 text-emerald-700" />
+                          <CheckIcon className="h-4 w-4 text-emerald-700" />
                           คัดลอกเลขบัญชีแล้ว
                         </>
                       ) : (
                         <>
-                          <Copy className="h-4 w-4" />
+                          <CopyIcon className="h-4 w-4" />
                           คัดลอกเลขบัญชี
                         </>
                       )}
@@ -380,7 +386,7 @@ export default function CheckoutModal({
 
                 {!slipPreviewUrl ? (
                   <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-stone-300 bg-stone-50 px-4 py-7 text-center transition hover:border-brand-red hover:bg-brand-blush/40 focus-within:border-brand-red focus-within:ring-2 focus-within:ring-brand-red">
-                    <ImagePlus className="h-8 w-8 text-stone-500" />
+                    <ImageUploadIcon className="h-8 w-8 text-stone-500" />
                     <span className="mt-2 text-base font-semibold text-stone-800">
                       กดเลือกไฟล์รูปภาพ หรือถ่ายรูปสลิป
                     </span>
@@ -398,7 +404,7 @@ export default function CheckoutModal({
                   <div className="overflow-hidden rounded-2xl border border-emerald-300 bg-emerald-50/50 p-3">
                     <div className="flex items-center justify-between gap-2 pb-2">
                       <span className="flex items-center gap-1.5 truncate text-sm font-bold text-emerald-800">
-                        <ShieldCheck className="h-4 w-4 shrink-0" />
+                        <ShieldCheckIcon className="h-4 w-4 shrink-0" />
                         {slipFileName || "แนบสลิปเรียบร้อย"}
                       </span>
                       <button
@@ -409,7 +415,7 @@ export default function CheckoutModal({
                         }}
                         className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 text-sm font-bold text-brand-red hover:bg-brand-blush"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <TrashIcon className="h-4 w-4" />
                         เปลี่ยนรูป
                       </button>
                     </div>
@@ -431,7 +437,7 @@ export default function CheckoutModal({
                   rel="noopener noreferrer"
                   className="inline-flex shrink-0 items-center gap-1 font-bold text-line-green hover:underline"
                 >
-                  <MessageCircle className="h-4 w-4" />
+                  <MessageCircleIcon className="h-4 w-4" />
                   ทักไลน์ร้าน
                 </a>
               </div>
@@ -449,7 +455,7 @@ export default function CheckoutModal({
                     htmlFor="customer-name"
                     className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-800"
                   >
-                    <User className="h-4 w-4 text-stone-600" />
+                    <UserIcon className="h-4 w-4 text-stone-600" />
                     ชื่อเล่นลูกค้า <span className="text-brand-red">*</span>
                   </label>
                   <input
@@ -469,7 +475,7 @@ export default function CheckoutModal({
                     htmlFor="customer-phone"
                     className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-800"
                   >
-                    <Phone className="h-4 w-4 text-stone-600" />
+                    <PhoneIcon className="h-4 w-4 text-stone-600" />
                     เบอร์โทรติดต่อ <span className="text-brand-red">*</span>
                   </label>
                   <input
@@ -490,7 +496,7 @@ export default function CheckoutModal({
                     htmlFor="delivery-address"
                     className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-800"
                   >
-                    <Home className="h-4 w-4 text-stone-600" />
+                    <HomeIcon className="h-4 w-4 text-stone-600" />
                     หอพัก / ที่อยู่จัดส่ง <span className="text-brand-red">*</span>
                   </label>
                   <textarea
@@ -530,7 +536,7 @@ export default function CheckoutModal({
                     role="alert"
                     className="flex items-center gap-2 rounded-xl bg-brand-blush px-3.5 py-3 text-sm font-semibold text-brand-red"
                   >
-                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <AlertCircleIcon className="h-4 w-4 shrink-0" />
                     {errorMessage}
                   </div>
                 )}

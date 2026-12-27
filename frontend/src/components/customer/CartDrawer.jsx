@@ -2,14 +2,14 @@
 
 import { useEffect } from "react";
 import {
-  ChevronRight,
-  Minus,
-  Pencil,
-  Plus,
-  ShoppingBag,
-  ShoppingCart,
-  Trash2,
-  X,
+  ChevronRight as ChevronRightIcon,
+  Minus as MinusIcon,
+  Pencil as EditIcon,
+  Plus as PlusIcon,
+  ShoppingBag as ShoppingBagIcon,
+  ShoppingCart as ShoppingCartIcon,
+  Trash2 as TrashIcon,
+  X as CloseIcon,
 } from "lucide-react";
 import { formatSelectedOptionsSummary } from "@/services/shopService";
 
@@ -30,7 +30,7 @@ function CartContent({
         {items.length === 0 ? (
           <div className="py-12 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-blush text-brand-red">
-              <ShoppingBag className="h-6 w-6" />
+              <ShoppingBagIcon className="h-6 w-6" />
             </div>
             <p className="mt-3 text-sm font-semibold text-stone-800">
               ยังไม่มีรายการอาหารในตะกร้า
@@ -84,7 +84,7 @@ function CartContent({
                         onClick={() => onEditItem(entry)}
                         className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <EditIcon className="h-3.5 w-3.5" />
                         แก้ไข
                       </button>
                     )}
@@ -95,7 +95,7 @@ function CartContent({
                       aria-label={`ลบ ${entry.name} ออกจากตะกร้า`}
                       className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-stone-600 hover:bg-brand-blush hover:text-brand-red"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <TrashIcon className="h-3.5 w-3.5" />
                       ลบ
                     </button>
                   </div>
@@ -107,7 +107,7 @@ function CartContent({
                       aria-label={`ลดจำนวน ${entry.name}`}
                       className="flex h-9 w-9 items-center justify-center text-stone-700 hover:text-brand-red"
                     >
-                      <Minus className="h-4 w-4" />
+                      <MinusIcon className="h-4 w-4" />
                     </button>
                     <span className="w-7 text-center text-xs font-bold tabular-nums text-stone-900">
                       {entry.quantity}
@@ -118,7 +118,7 @@ function CartContent({
                       aria-label={`เพิ่มจำนวน ${entry.name}`}
                       className="flex h-9 w-9 items-center justify-center text-stone-700 hover:text-brand-red"
                     >
-                      <Plus className="h-4 w-4" />
+                      <PlusIcon className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -164,7 +164,7 @@ function CartContent({
             {isShopOpen ? (
               <>
                 ไปหน้าชำระเงินและกรอกที่อยู่
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRightIcon className="h-4 w-4" />
               </>
             ) : (
               "ร้านปิดรับออเดอร์ชั่วคราว"
@@ -213,7 +213,7 @@ export default function CartDrawer({
       >
         <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
           <div className="flex items-center gap-2">
-            <ShoppingCart className="h-5 w-5 text-brand-red" />
+            <ShoppingCartIcon className="h-5 w-5 text-brand-red" />
             <h2 className="text-base font-bold text-stone-900">ตะกร้าสินค้า</h2>
           </div>
           <span className="rounded-full bg-brand-blush px-2.5 py-0.5 text-xs font-bold tabular-nums text-brand-red">
@@ -273,7 +273,7 @@ export default function CartDrawer({
           >
             <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-5 w-5 text-brand-red" />
+                <ShoppingCartIcon className="h-5 w-5 text-brand-red" />
                 <h2 id="cart-drawer-title" className="text-base font-bold text-stone-900">
                   ตะกร้าสินค้า
                 </h2>
@@ -284,7 +284,7 @@ export default function CartDrawer({
                 aria-label="ปิดตะกร้าสินค้า"
                 className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-stone-100"
               >
-                <X className="h-5 w-5" />
+                <CloseIcon className="h-5 w-5" />
               </button>
             </div>
 

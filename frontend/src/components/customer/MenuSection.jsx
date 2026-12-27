@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, UtensilsCrossed } from "lucide-react";
+import { Plus as PlusIcon, UtensilsCrossed as MenuIcon } from "lucide-react";
 
 export default function MenuSection({
   categories,
@@ -24,7 +24,7 @@ export default function MenuSection({
       {/* Section Heading */}
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2 text-lg font-bold text-stone-900">
-          <UtensilsCrossed className="h-5 w-5 text-brand-red" />
+          <MenuIcon className="h-5 w-5 text-brand-red" />
           {sectionTitle}
         </h2>
         <span className="text-sm font-medium tabular-nums text-stone-600">
@@ -155,7 +155,7 @@ export default function MenuSection({
                           : "bg-brand-red text-white shadow-xs group-hover:bg-brand-red-dark"
                       }`}
                     >
-                      <Plus className="h-4 w-4 stroke-[2.75]" />
+                      <PlusIcon className="h-4 w-4 stroke-[2.75]" />
                     </span>
                   </div>
                 </div>

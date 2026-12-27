@@ -3,26 +3,26 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  Bike,
-  Check,
-  CheckCircle2,
-  ChefHat,
-  Clock,
-  Copy,
-  MapPin,
-  MessageCircle,
-  PackageCheck,
-  Phone,
-  RefreshCw,
-  Star,
-  User,
-  XCircle,
+  ArrowLeft as ArrowLeftIcon,
+  Bike as DeliveryIcon,
+  Check as CheckIcon,
+  CheckCircle2 as CheckCircleIcon,
+  ChefHat as ChefHatIcon,
+  Clock as ClockIcon,
+  Copy as CopyIcon,
+  MapPin as MapPinIcon,
+  MessageCircle as MessageCircleIcon,
+  PackageCheck as PackageCheckIcon,
+  Phone as PhoneIcon,
+  RefreshCw as RefreshIcon,
+  Star as StarIcon,
+  User as UserIcon,
+  XCircle as CancelIcon,
 } from "lucide-react";
 import { formatQueueCode, submitOrderReview } from "@/services/orderService";
 import {
+  DEFAULT_SHOP_SETTINGS,
   formatSelectedOptionsSummary,
-  getShopSettings,
   ORDER_STATUS_META,
 } from "@/services/shopService";
 
@@ -71,45 +71,50 @@ function StatusHeroIcon({ status }) {
     case "pending":
       return (
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-800 ring-1 ring-amber-300">
-          <Clock className="h-7 w-7" />
+          <ClockIcon className="h-7 w-7" />
         </div>
       );
     case "preparing":
       return (
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-blush text-brand-red ring-1 ring-rose-300">
-          <ChefHat className="h-7 w-7" />
+          <ChefHatIcon className="h-7 w-7" />
         </div>
       );
     case "ready":
       return (
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sky-100 text-sky-800 ring-1 ring-sky-300">
-          <PackageCheck className="h-7 w-7" />
+          <PackageCheckIcon className="h-7 w-7" />
         </div>
       );
     case "delivering":
       return (
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300">
-          <Bike className="h-7 w-7" />
+          <DeliveryIcon className="h-7 w-7" />
         </div>
       );
     case "completed":
       return (
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-sm">
-          <CheckCircle2 className="h-8 w-8" />
+          <CheckCircleIcon className="h-8 w-8" />
         </div>
       );
     case "cancelled":
     default:
       return (
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-blush text-brand-red ring-1 ring-rose-300">
-          <XCircle className="h-8 w-8" />
+          <CancelIcon className="h-8 w-8" />
         </div>
       );
   }
 }
 
-export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) {
-  const shop = getShopSettings();
+export default function OrderStatusTracker({
+  order,
+  shop = DEFAULT_SHOP_SETTINGS,
+  myOrders = [],
+  lastUpdatedAt,
+  onRefresh,
+}) {
   const isCancelled = order.status === "cancelled";
   const isCompleted = order.status === "completed";
   const currentStepIndex = STATUS_STEPS.findIndex((step) => step.key === order.status);
@@ -164,7 +169,7 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
             href="/"
             className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-white hover:text-rose-100"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeftIcon className="h-4 w-4" />
             กลับหน้าเมนู
           </Link>
 
@@ -173,14 +178,53 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
             onClick={onRefresh}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshIcon className="h-3.5 w-3.5" />
             รีเฟรชสถานะ
           </button>
         </div>
       </header>
 
       {/* Responsive 2-column layout on Desktop (lg:), stacked on Mobile */}
-      <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6">
+      <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 sm:pt-6">
+        {/* Multi-order Switcher (only shown when this device has >1 order) */}
+        {myOrders.length > 1 && (
+          <nav
+            aria-label="สลับดูออเดอร์ของคุณ"
+            className="mb-4 rounded-2xl border border-rose-200/70 bg-white px-4 py-3 shadow-xs"
+          >
+            <p className="text-xs font-bold text-stone-700">
+              ออเดอร์ของคุณ ({myOrders.length} ใบ) · แตะเพื่อสลับดู
+            </p>
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-0.5">
+              {myOrders.map((item) => {
+                const isCurrent = item.trackingToken === order.trackingToken;
+                const itemMeta =
+                  ORDER_STATUS_META[item.status] || ORDER_STATUS_META.pending;
+                return (
+                  <Link
+                    key={item.trackingToken}
+                    href={`/orders/${item.trackingToken}`}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                      isCurrent
+                        ? "bg-brand-red text-white shadow-xs"
+                        : "bg-brand-cream text-stone-800 ring-1 ring-rose-200/80 hover:bg-rose-50"
+                    }`}
+                  >
+                    <span className="font-bold tabular-nums">
+                      #{formatQueueCode(item.queueNumber)}
+                    </span>
+                    <span className={isCurrent ? "text-rose-200" : "text-stone-300"}>
+                      |
+                    </span>
+                    <span>{itemMeta.shortLabel}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           {/* Left Column (5 cols): Status Hero + Queue Box + Review Card */}
           <div className="space-y-4 lg:sticky lg:top-20 lg:col-span-5">
@@ -242,12 +286,12 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
                   >
                     {linkCopied ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-700" />
+                        <CheckIcon className="h-3.5 w-3.5 text-emerald-700" />
                         คัดลอกลิงก์เช็กคิวแล้ว
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5" />
+                        <CopyIcon className="h-3.5 w-3.5" />
                         คัดลอกลิงก์เช็กคิว
                       </>
                     )}
@@ -272,7 +316,7 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
                 rel="noopener noreferrer"
                 className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-line-green px-6 py-2.5 text-sm font-bold text-white shadow-xs transition hover:brightness-95"
               >
-                <MessageCircle className="h-4 w-4" />
+                <MessageCircleIcon className="h-4 w-4" />
                 ทักไลน์ร้าน
               </a>
             </section>
@@ -281,7 +325,7 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
             {isCompleted && (
               <section className="rounded-3xl border border-rose-200/70 bg-white p-5 text-center shadow-xs">
                 <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-100 text-amber-600">
-                  <Star className="h-6 w-6 fill-amber-500 text-amber-500" />
+                  <StarIcon className="h-6 w-6 fill-amber-500 text-amber-500" />
                 </div>
                 <h2 className="mt-2 text-base font-bold text-stone-900">
                   ให้คะแนนรีวิวกันหน่อยนะคะ
@@ -292,7 +336,7 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
 
                 {reviewSubmitted ? (
                   <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                    <CheckCircle2 className="mx-auto mb-1 h-6 w-6 text-emerald-700" />
+                    <CheckCircleIcon className="mx-auto mb-1 h-6 w-6 text-emerald-700" />
                     ขอบคุณสำหรับรีวิว {rating} ดาวนะคะ
                     {comment && (
                       <p className="mt-1 text-xs font-normal text-stone-700">
@@ -317,7 +361,7 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
                           aria-label={`ให้ ${star} ดาว`}
                           className="flex h-11 w-11 items-center justify-center rounded-full transition hover:bg-amber-50"
                         >
-                          <Star
+                          <StarIcon
                             className={`h-7 w-7 ${
                               star <= rating
                                 ? "fill-amber-400 text-amber-500"
@@ -362,7 +406,7 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
               <section className="rounded-3xl border border-rose-200/70 bg-white p-5 shadow-xs sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-5">
                   <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
-                    <Bike className="h-5 w-5 text-brand-red" />
+                    <DeliveryIcon className="h-5 w-5 text-brand-red" />
                     ติดตามสถานะออเดอร์
                   </h2>
                   <span className="text-xs font-medium tabular-nums text-stone-500">
@@ -400,9 +444,9 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
                             }`}
                           >
                             {isDone ? (
-                              <Check className="h-4 w-4 stroke-[3]" />
+                              <CheckIcon className="h-4 w-4 stroke-[3]" />
                             ) : isCurrent && step.key === "delivering" ? (
-                              <Bike className="h-4 w-4" />
+                              <DeliveryIcon className="h-4 w-4" />
                             ) : (
                               <span className="text-xs font-bold tabular-nums">
                                 {index + 1}
@@ -464,15 +508,15 @@ export default function OrderStatusTracker({ order, lastUpdatedAt, onRefresh }) 
 
               <div className="space-y-1.5 rounded-2xl bg-stone-50 p-3.5 text-xs text-stone-700 sm:text-sm">
                 <p className="flex items-center gap-2">
-                  <User className="h-4 w-4 shrink-0 text-brand-red" />
+                  <UserIcon className="h-4 w-4 shrink-0 text-brand-red" />
                   <span className="font-semibold text-stone-900">{order.customerName}</span>
                 </p>
                 <p className="flex items-center gap-2">
-                  <Phone className="h-4 w-4 shrink-0 text-brand-red" />
+                  <PhoneIcon className="h-4 w-4 shrink-0 text-brand-red" />
                   <span className="tabular-nums">{order.customerPhone}</span>
                 </p>
                 <p className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-red" />
+                  <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-red" />
                   <span>{order.deliveryAddress}</span>
                 </p>
                 {order.customerNote && (

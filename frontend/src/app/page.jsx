@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ChevronRight,
-  ClipboardList,
-  Home,
-  X,
+  AlertCircle as AlertCircleIcon,
+  ChevronRight as ChevronRightIcon,
+  ClipboardList as ClipboardListIcon,
+  Home as HomeIcon,
+  RefreshCw as RefreshIcon,
+  X as CloseIcon,
 } from "lucide-react";
 import ShopHeader from "@/components/customer/ShopHeader";
 import MenuSection from "@/components/customer/MenuSection";
@@ -17,16 +19,15 @@ import CheckoutModal from "@/components/customer/CheckoutModal";
 import ScrollToTopButton from "@/components/customer/ScrollToTopButton";
 import { useCart } from "@/hooks/useCart";
 import {
-  findMenuItemById,
-  getCategories,
-  getMenuItems,
-  getShopSettings,
+  DEFAULT_SHOP_SETTINGS,
+  DELIVERY_ZONES,
+  fetchMenuCatalog,
+  fetchShopOverview,
   ORDER_STATUS_META,
 } from "@/services/shopService";
 import {
   createOrder,
   formatQueueCode,
-  getActiveQueueCount,
   getLatestOrderToken,
   getMyOrders,
   getOrderByToken,
@@ -43,9 +44,12 @@ const ORDER_STATUS_DOT_CLASS = {
 
 export default function HomePage() {
   const router = useRouter();
-  const shop = getShopSettings();
-  const categories = getCategories();
-  const menuItems = getMenuItems();
+  const [shop, setShop] = useState(DEFAULT_SHOP_SETTINGS);
+  const [categories, setCategories] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [deliveryZones, setDeliveryZones] = useState(DELIVERY_ZONES);
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
 
   const [selectedCategoryId, setSelectedCategoryId] = useState("all");
   const [activeMenuItem, setActiveMenuItem] = useState(null);
@@ -53,7 +57,7 @@ export default function HomePage() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("home"); // home | orders
-  const [activeQueueCount, setActiveQueueCount] = useState(0);
+  const [activeQueueCount, setActiveQueueCount] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
   const [myOrders, setMyOrders] = useState([]);
 
@@ -68,19 +72,73 @@ export default function HomePage() {
     toOrderPayloadItems,
   } = useCart(shop.deliveryFee);
 
-  const refreshOrderState = () => {
-    setActiveQueueCount(getActiveQueueCount());
-    const ownedOrders = getMyOrders();
-    setMyOrders(ownedOrders);
-    const latestToken = getLatestOrderToken();
-    if (latestToken) {
-      setLatestOrder(getOrderByToken(latestToken));
+  const loadStorefront = useCallback(async () => {
+    setIsLoadingCatalog(true);
+    setCatalogError("");
+    try {
+      const [shopOverview, menuCatalog] = await Promise.all([
+        fetchShopOverview(),
+        fetchMenuCatalog(),
+      ]);
+      setShop(shopOverview.shop);
+      setActiveQueueCount(shopOverview.activeQueueCount);
+      setDeliveryZones(shopOverview.deliveryZones);
+      setCategories(menuCatalog.categories);
+      setMenuItems(menuCatalog.menuItems);
+    } catch (err) {
+      setCatalogError(
+        err?.message || "ไม่สามารถโหลดข้อมูลร้านและเมนูได้ กรุณาลองใหม่อีกครั้ง"
+      );
+    } finally {
+      setIsLoadingCatalog(false);
     }
-  };
+  }, []);
+
+  const loadMyOrders = useCallback(async () => {
+    try {
+      const ownedOrders = await getMyOrders();
+      setMyOrders(ownedOrders);
+
+      const latestToken = getLatestOrderToken();
+      if (latestToken) {
+        const matched = ownedOrders.find(
+          (order) => order.trackingToken === latestToken
+        );
+        if (matched) {
+          setLatestOrder(matched);
+        } else {
+          try {
+            const fetchedLatest = await getOrderByToken(latestToken);
+            setLatestOrder(fetchedLatest);
+          } catch {
+            setLatestOrder(ownedOrders[0] || null);
+          }
+        }
+      } else {
+        setLatestOrder(ownedOrders[0] || null);
+      }
+    } catch {
+      // Keep previous orders list if request fails temporarily
+    }
+  }, []);
+
+  const refreshOrderState = useCallback(async () => {
+    const [shopResult] = await Promise.allSettled([
+      fetchShopOverview(),
+      loadMyOrders(),
+    ]);
+
+    if (shopResult.status === "fulfilled") {
+      setShop(shopResult.value.shop);
+      setActiveQueueCount(shopResult.value.activeQueueCount);
+      setDeliveryZones(shopResult.value.deliveryZones);
+    }
+  }, [loadMyOrders]);
 
   useEffect(() => {
-    refreshOrderState();
-  }, []);
+    loadStorefront();
+    loadMyOrders();
+  }, [loadStorefront, loadMyOrders]);
 
   // Escape key & scroll lock for "ออเดอร์ของฉัน" sheet
   useEffect(() => {
@@ -106,7 +164,9 @@ export default function HomePage() {
   };
 
   const handleEditCartItem = (cartEntry) => {
-    const targetMenu = findMenuItemById(cartEntry.menuItemId);
+    const targetMenu = menuItems.find(
+      (item) => item.id === Number(cartEntry.menuItemId)
+    );
     if (!targetMenu) return;
     setIsCartOpen(false);
     setEditingCartItem(cartEntry);
@@ -136,12 +196,14 @@ export default function HomePage() {
       <ShopHeader
         shop={shop}
         activeQueueCount={activeQueueCount}
+        isQueueLoading={isLoadingCatalog && activeQueueCount === null}
         cartCount={summary.totalQuantity}
         onOpenCart={() => {
           setActiveTab("home");
           setIsCartOpen(true);
         }}
         latestOrder={latestOrder}
+        myOrders={myOrders}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         myOrdersCount={myOrders.length}
@@ -151,18 +213,48 @@ export default function HomePage() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:pt-6">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
           <div className="lg:col-span-8">
-            <MenuSection
-              categories={categories}
-              menuItems={menuItems}
-              selectedCategoryId={selectedCategoryId}
-              onSelectCategory={setSelectedCategoryId}
-              onSelectMenuItem={(menuItem) => {
-                setEditingCartItem(null);
-                setActiveMenuItem(menuItem);
-              }}
-              isShopOpen={shop.isOpen}
-              quantityByMenuItemId={quantityByMenuItemId}
-            />
+            {isLoadingCatalog ? (
+              <section className="pt-4 pb-6 lg:pt-0">
+                <div className="rounded-3xl border border-rose-200/70 bg-white p-8 text-center shadow-xs">
+                  <p className="text-sm font-semibold text-stone-700">
+                    กำลังโหลดเมนูอาหารและคิวปัจจุบัน...
+                  </p>
+                </div>
+              </section>
+            ) : catalogError ? (
+              <section className="pt-4 pb-6 lg:pt-0">
+                <div className="rounded-3xl border border-rose-200/70 bg-white p-8 text-center shadow-xs">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-blush text-brand-red">
+                    <AlertCircleIcon className="h-6 w-6" />
+                  </div>
+                  <p className="mt-3 text-base font-bold text-stone-900">
+                    โหลดข้อมูลเมนูไม่สำเร็จ
+                  </p>
+                  <p className="mt-1 text-sm text-stone-600">{catalogError}</p>
+                  <button
+                    type="button"
+                    onClick={loadStorefront}
+                    className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-red px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-red-dark"
+                  >
+                    <RefreshIcon className="h-4 w-4" />
+                    ลองใหม่อีกครั้ง
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <MenuSection
+                categories={categories}
+                menuItems={menuItems}
+                selectedCategoryId={selectedCategoryId}
+                onSelectCategory={setSelectedCategoryId}
+                onSelectMenuItem={(menuItem) => {
+                  setEditingCartItem(null);
+                  setActiveMenuItem(menuItem);
+                }}
+                isShopOpen={shop.isOpen}
+                quantityByMenuItemId={quantityByMenuItemId}
+              />
+            )}
           </div>
 
           <div className="hidden lg:col-span-4 lg:block">
@@ -217,9 +309,10 @@ export default function HomePage() {
       {isCheckoutOpen && (
         <CheckoutModal
           shop={shop}
+          deliveryZones={deliveryZones}
           items={items}
           summary={summary}
-          activeQueueCount={activeQueueCount}
+          activeQueueCount={activeQueueCount ?? 0}
           onClose={() => setIsCheckoutOpen(false)}
           onSubmitOrder={handleSubmitOrder}
         />
@@ -256,7 +349,7 @@ export default function HomePage() {
                 onClick={() => setActiveTab("home")}
                 className="flex h-10 w-10 items-center justify-center rounded-full text-stone-600 hover:bg-stone-100"
               >
-                <X className="h-5 w-5" />
+                <CloseIcon className="h-5 w-5" />
               </button>
             </div>
 
@@ -307,7 +400,7 @@ export default function HomePage() {
                           {order.totalAmount}.-
                         </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-stone-500" />
+                      <ChevronRightIcon className="h-4 w-4 shrink-0 text-stone-500" />
                     </Link>
                   );
                 })
@@ -331,7 +424,7 @@ export default function HomePage() {
               activeTab === "home" ? "text-brand-red" : "text-stone-600 hover:text-stone-900"
             }`}
           >
-            <Home className="h-5 w-5" />
+            <HomeIcon className="h-5 w-5" />
             <span>หน้าหลัก</span>
           </button>
 
@@ -343,7 +436,7 @@ export default function HomePage() {
               activeTab === "orders" ? "text-brand-red" : "text-stone-600 hover:text-stone-900"
             }`}
           >
-            <ClipboardList className="h-5 w-5" />
+            <ClipboardListIcon className="h-5 w-5" />
             <span>ออเดอร์ของฉัน</span>
             {myOrders.length > 0 && (
               <span className="absolute top-1 right-1/3 rounded-full bg-brand-red px-1.5 text-[11px] font-bold tabular-nums text-white">
