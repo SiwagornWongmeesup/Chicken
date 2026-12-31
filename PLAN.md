@@ -54,8 +54,8 @@
 5. `completed` — ส่งสำเร็จ
 6. `cancelled` — ยกเลิก *(กรณีสลิปไม่ถูกต้อง/ของหมด พร้อมระบุ `cancel_reason`)*
 
-### 3.4 การแจ้งเตือน LINE และ Dashboard
-- **LINE Messaging API:** เมื่อลูกค้ากดส่งออเดอร์พร้อมสลิป ระบบบันทึกออเดอร์และยิงแจ้งเตือนเข้า LINE แม่ค้าทันที พร้อมเก็บเวลาที่ส่งสำเร็จใน `line_notified_at` (ช่วง Dev ส่งเป็นข้อความสรุป + ลิงก์จัดการ และเมื่อต่อ Cloudflare R2/HTTPS แล้วสามารถแนบรูปสลิปในข้อความ LINE ได้)
+### 3.4 การแจ้งเตือนออเดอร์ใหม่ (Discord Webhook) และ Dashboard
+- **Discord Webhook (ช่องทางหลัก — ฟรีไม่อั้น):** เมื่อลูกค้ากดส่งออเดอร์พร้อมสลิป ระบบบันทึกออเดอร์และยิงแจ้งเตือนเข้าห้องแชต Discord ของร้านทันทีผ่าน `notificationService` (แยก Layer เพื่อให้สลับหรือเพิ่มช่องทางอื่นอย่าง Telegram / LINE ได้ภายหลัง) โดยสร้าง **รูปใบออเดอร์ (Order Ticket PNG)** ตัวหนังสือใหญ่อ่านง่าย (เลขคิว, รายการอาหาร + จำนวน, Add-ons, หมายเหตุลูกค้า, ยอดรวม) ส่งคู่กับ **รูปสลิปโอนเงิน** ของลูกค้าในข้อความเดียวกัน
 - **Dashboard สรุปยอดขาย:** คำนวณจากตาราง `orders` + `order_items` โดยตรง (ไม่ทำตารางสรุปแยกเพื่อป้องกันข้อมูลคลาดเคลื่อน) โดยใช้ข้อมูล Snapshot ใน `order_items` เพื่อให้ยอดขายย้อนหลังไม่เปลี่ยนแม้มีการแก้ราคาหรือลบเมนูภายหลัง
 
 ---
@@ -89,20 +89,25 @@
 
 ## 5. ลำดับการพัฒนา (Development Roadmap)
 
-- [ ] **Phase 1: Database Schema & Migration**
-  - สร้าง SQL Migration แรกสำหรับทั้ง 8 ตาราง + Constraint + Index + แถวตั้งต้นของ `shop_settings`
-- [ ] **Phase 2: Backend Core APIs (แยก Layer ตาม `AGENTS.md`)**
+- [x] **Phase 1: Database Schema & Migration**
+  - สร้าง SQL Migration แรกสำหรับทั้ง 8 ตาราง + Constraint + Index + แถวตั้งต้นของ `shop_settings` + seed เมนูเริ่มต้น
+- [x] **Phase 2: Backend Core APIs (แยก Layer ตาม `AGENTS.md`)**
   - API ร้าน & เมนู (ดึงเมนูพร้อม Add-ons, นับคิวรอปัจจุบัน)
   - API สร้างออเดอร์พร้อมอัปโหลดสลิป (ผ่าน `storageService` แบบ local ชั่วคราว) + สร้างคิวประจำวัน + `tracking_token`
-  - API ติดตามสถานะออเดอร์ของลูกค้าด้วย `tracking_token`
+  - API ติดตามสถานะออเดอร์และส่งรีวิวของลูกค้าด้วย `tracking_token`
 - [ ] **Phase 3: Admin Authentication & Management APIs**
-  - ระบบล็อกอินแอดมิน
-  - API จัดการเมนู/หมวดหมู่/Add-ons/สถานะของหมด และเปิด-ปิดร้าน
-  - API จัดการคิวและเปลี่ยนสถานะออเดอร์ (`pending` → `preparing` → `ready` → `delivering` → `completed` / `cancelled`)
-  - API Dashboard สรุปยอดขายรายวันและสรุปยอดขายรายเมนู
+  - [x] ระบบล็อกอินแอดมิน (Email + `scrypt` + Signed `HttpOnly` Cookie + ลืมรหัสผ่านด้วย Email OTP + Express Rate Limiter)
+  - [x] API จัดการคิวและเปลี่ยนสถานะออเดอร์ (`pending` → `preparing` → `ready` → `delivering` → `completed` / `cancelled`)
+  - [ ] API จัดการเมนู/หมวดหมู่/Add-ons/สถานะของหมด และเปิด-ปิดร้าน
+  - [ ] API Dashboard สรุปยอดขายรายวัน/รายเมนู และดึงรีวิวจากลูกค้า
 - [ ] **Phase 4: Frontend (Customer & Admin)**
-  - หน้าลูกค้า: ดูคิวรอ, เลือกเมนู + Add-ons, ตะกร้า, หน้า QR PromptPay + กรอกข้อมูลจัดส่ง + แนบสลิป, หน้าติดตามสถานะออเดอร์
-  - หน้า Admin (`/admin`): ล็อกอิน, กระดานคิวออเดอร์ + ดูสลิป + ปุ่มเปลี่ยนสถานะ, จัดการเมนู/ร้าน, และหน้า Dashboard สรุปยอดขาย
-- [ ] **Phase 5: LINE Messaging API & Cloudflare R2**
-  - เชื่อม LINE Messaging API แจ้งเตือนแม่ค้าเมื่อมีออเดอร์ใหม่
-  - สลับ `storageService` จาก local uploads ไปใช้ **Cloudflare R2** สำหรับรูปเมนูและสลิปโอนเงินใน Production
+  - [x] หน้าลูกค้า: ดูคิวรอ, เลือกเมนู + Add-ons, ตะกร้า, เลือกโซนจัดส่ง, แนบสลิป, หน้าติดตามสถานะออเดอร์ & รีวิว
+  - [x] โครงหน้า Admin (`/admin352`): หน้า Login + ลืมรหัส OTP + Collapsible Sidebar และโครงหน้าย่อยครบทุกเมนู
+  - [x] เชื่อมหน้ารายการออเดอร์ (`/admin352/orders`) กับ API จริง (การ์ดใบคิวพร้อมรูปเมนู/สลิป/เปลี่ยนสถานะ, ค้นหาแบบกดปุ่ม, สลับแท็บ/ค้นหาในเครื่องด้วย `useMemo`, และ Short Polling อัตโนมัติทุก 15 วินาที)
+  - [ ] เชื่อมหน้า Admin ที่เหลือกับ API จริง: หน้าหลัก, สรุปยอดขาย, รายรับ-รายจ่าย, เมนูสินค้า, รีวิวจากลูกค้า, แจ้งเตือนลูกค้า, ตั้งค่าร้านค้า
+- [ ] **Phase 5: Order Notification (Discord Webhook) & Cloudflare R2**
+  - [ ] เชื่อม **Discord Webhook** แจ้งเตือนออเดอร์ใหม่ทันทีผ่าน `notificationService` (สร้าง **รูปใบออเดอร์ PNG** ตัวหนังสือใหญ่อ่านง่าย ส่งคู่กับ **รูปสลิปโอนเงิน** ฟรีไม่อั้น)
+  - [ ] *(ทางเลือกเพิ่มเติม)* รองรับ LINE Messaging API / Telegram ผ่าน `notificationService` เดียวกันหากต้องการเพิ่มช่องทางภายหลัง
+  - [ ] สลับ `storageService` จาก local uploads ไปใช้ **Cloudflare R2** สำหรับรูปเมนูและสลิปโอนเงินใน Production
+- [ ] **Phase 6: Real-time Upgrade (แผนต่อยอดหลังฟีเจอร์หลักครบ)**
+  - [ ] อัปเกรดการอัปเดตออเดอร์ฝั่ง Admin จาก Short Polling (15 วินาที) เป็น **SSE (Server-Sent Events)** ผ่าน `GET /api/admin352/orders/stream` พร้อม **Heartbeat** กัน Proxy/Load Balancer ตัดท่อ + ซิงก์ข้อมูลอัตโนมัติเมื่อ Reconnect หรือกลับมาเปิดหน้าจอ เพื่อให้ออเดอร์ใหม่เด้งทันทีและลด DB Query ช่วงไม่มีออเดอร์เข้า
