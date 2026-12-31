@@ -14,10 +14,27 @@ export default function MenuSection({
   const activeCategory = categories.find((cat) => cat.id === selectedCategoryId);
   const sectionTitle = activeCategory ? activeCategory.name : "เมนูทั้งหมด";
 
-  const filteredItems =
+  const categoryOrderIndex = new Map(
+    categories.map((cat, idx) => [cat.id, idx])
+  );
+
+  const filteredItems = (
     selectedCategoryId === "all"
-      ? menuItems
-      : menuItems.filter((item) => item.categoryId === selectedCategoryId);
+      ? [...menuItems]
+      : menuItems.filter((item) => item.categoryId === selectedCategoryId)
+  ).sort((a, b) => {
+    if (selectedCategoryId === "all") {
+      const catDiff =
+        (categoryOrderIndex.get(a.categoryId) ?? 9999) -
+        (categoryOrderIndex.get(b.categoryId) ?? 9999);
+      if (catDiff !== 0) return catDiff;
+    }
+
+    const priceDiff = Number(a.price || 0) - Number(b.price || 0);
+    if (priceDiff !== 0) return priceDiff;
+
+    return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id;
+  });
 
   return (
     <section className="pt-4 pb-6 lg:pt-0">
@@ -101,14 +118,23 @@ export default function MenuSection({
               >
                 {/* Dish Image Container */}
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-brand-cream">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.name}
-                    loading="lazy"
-                    className={`h-full w-full object-cover transition duration-300 ${
-                      disabled ? "grayscale" : "group-hover:scale-[1.03]"
-                    }`}
-                  />
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      loading="lazy"
+                      className={`h-full w-full object-cover transition duration-300 ${
+                        disabled ? "grayscale" : "group-hover:scale-[1.03]"
+                      }`}
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="flex h-full w-full items-center justify-center text-stone-300"
+                    >
+                      <MenuIcon className="h-9 w-9" />
+                    </div>
+                  )}
 
                   {item.badge && item.isAvailable && (
                     <span className="absolute top-2 left-2 rounded-full bg-brand-red px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-xs">

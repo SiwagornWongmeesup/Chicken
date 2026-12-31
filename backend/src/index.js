@@ -4,13 +4,47 @@ const express = require("express");
 const cors = require("cors");
 const shopRoutes = require("./routes/shopRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const adminAuthRoutes = require("./routes/adminAuthRoutes");
+const adminOrderRoutes = require("./routes/adminOrderRoutes");
+const adminMenuRoutes = require("./routes/adminMenuRoutes");
+const { generalApiLimiter } = require("./middlewares/rateLimitMiddleware");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const LOCAL_DEV_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+const ALLOWED_ORIGINS = new Set(
+  String(process.env.FRONTEND_URL || "http://localhost:3000")
+    .split(",")
+    .map((entry) => entry.trim().replace(/\/+$/, ""))
+    .filter(Boolean)
+);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  const normalizedOrigin = origin.replace(/\/+$/, "");
+  if (ALLOWED_ORIGINS.has(normalizedOrigin)) return true;
+  if (!IS_PRODUCTION && LOCAL_DEV_ORIGIN_REGEX.test(normalizedOrigin)) {
+    return true;
+  }
+  return false;
+}
+
+app.set("trust proxy", 1);
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    origin(origin, callback) {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+
+      console.warn(`[CORS Blocked] Origin not allowed: ${origin}`);
+      const err = new Error(`Origin ไม่ได้รับอนุญาตตามนโยบาย CORS: ${origin}`);
+      err.statusCode = 403;
+      return callback(err);
+    },
     credentials: true,
   })
 );
@@ -25,14 +59,18 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+app.use("/api", generalApiLimiter);
 app.use("/api", shopRoutes);
 app.use("/api", orderRoutes);
+app.use("/api/admin352", adminAuthRoutes);
+app.use("/api/admin352", adminOrderRoutes);
+app.use("/api/admin352", adminMenuRoutes);
 
 app.use((err, _req, res, _next) => {
   if (err?.type === "entity.too.large") {
     return res.status(413).json({
       ok: false,
-      error: "ขนาดไฟล์รูปสลิปใหญ่เกินไป (รองรับไม่เกิน 5 MB)",
+      error: "ขนาดไฟล์รูปภาพใหญ่เกินไป (รองรับไม่เกิน 5 MB)",
     });
   }
 

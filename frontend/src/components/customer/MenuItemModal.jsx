@@ -6,6 +6,7 @@ import {
   Check as CheckIcon,
   Minus as MinusIcon,
   Plus as PlusIcon,
+  UtensilsCrossed as MenuFallbackIcon,
   X as CloseIcon,
 } from "lucide-react";
 
@@ -128,6 +129,10 @@ export default function MenuItemModal({
       const current = prev[group.id] || [];
 
       if (group.selectionType === "single" || group.maxSelections === 1) {
+        const min = group.minSelections ?? (group.isRequired ? 1 : 0);
+        if (min === 0 && current.includes(option.id)) {
+          return { ...prev, [group.id]: [] };
+        }
         return { ...prev, [group.id]: [option.id] };
       }
 
@@ -216,11 +221,20 @@ export default function MenuItemModal({
           </button>
 
           <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-rose-100 bg-brand-cream sm:h-28 sm:w-28">
-            <img
-              src={menuItem.imageUrl}
-              alt={menuItem.name}
-              className="h-full w-full object-cover"
-            />
+            {menuItem.imageUrl ? (
+              <img
+                src={menuItem.imageUrl}
+                alt={menuItem.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-full w-full items-center justify-center text-stone-300"
+              >
+                <MenuFallbackIcon className="h-8 w-8" />
+              </div>
+            )}
           </div>
 
           <div className="min-w-0 pr-8">

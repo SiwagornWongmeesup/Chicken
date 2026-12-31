@@ -9,6 +9,7 @@ import {
   ShoppingBag as ShoppingBagIcon,
   ShoppingCart as ShoppingCartIcon,
   Trash2 as TrashIcon,
+  UtensilsCrossed as MenuFallbackIcon,
   X as CloseIcon,
 } from "lucide-react";
 import { formatSelectedOptionsSummary } from "@/services/shopService";
@@ -45,11 +46,20 @@ function CartContent({
           items.map((entry) => (
             <div key={entry.cartKey} className="flex items-start gap-3 py-3.5">
               <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-rose-100 bg-brand-cream">
-                <img
-                  src={entry.imageUrl}
-                  alt={entry.name}
-                  className="h-full w-full object-cover"
-                />
+                {entry.imageUrl ? (
+                  <img
+                    src={entry.imageUrl}
+                    alt={entry.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="flex h-full w-full items-center justify-center text-stone-300"
+                  >
+                    <MenuFallbackIcon className="h-5 w-5" />
+                  </div>
+                )}
               </div>
 
               <div className="min-w-0 flex-1">
