@@ -7,6 +7,7 @@ const orderRoutes = require("./routes/orderRoutes");
 const adminAuthRoutes = require("./routes/adminAuthRoutes");
 const adminOrderRoutes = require("./routes/adminOrderRoutes");
 const adminMenuRoutes = require("./routes/adminMenuRoutes");
+const adminSettingsRoutes = require("./routes/adminSettingsRoutes");
 const { generalApiLimiter } = require("./middlewares/rateLimitMiddleware");
 
 const app = express();
@@ -65,6 +66,7 @@ app.use("/api", orderRoutes);
 app.use("/api/admin352", adminAuthRoutes);
 app.use("/api/admin352", adminOrderRoutes);
 app.use("/api/admin352", adminMenuRoutes);
+app.use("/api/admin352", adminSettingsRoutes);
 
 app.use((err, _req, res, _next) => {
   if (err?.type === "entity.too.large") {

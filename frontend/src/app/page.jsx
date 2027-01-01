@@ -56,6 +56,8 @@ export default function HomePage() {
   const [editingCartItem, setEditingCartItem] = useState(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isCheckingShopStatus, setIsCheckingShopStatus] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState("");
   const [activeTab, setActiveTab] = useState("home"); // home | orders
   const [activeQueueCount, setActiveQueueCount] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
@@ -173,10 +175,39 @@ export default function HomePage() {
     setActiveMenuItem(targetMenu);
   };
 
-  const handleProceedCheckout = () => {
-    setActiveTab("home");
-    setIsCartOpen(false);
-    setIsCheckoutOpen(true);
+  const handleProceedCheckout = async () => {
+    if (isCheckingShopStatus) return;
+
+    setIsCheckingShopStatus(true);
+    setCheckoutNotice("");
+
+    try {
+      const overview = await fetchShopOverview();
+      setShop(overview.shop);
+      setActiveQueueCount(overview.activeQueueCount);
+      setDeliveryZones(overview.deliveryZones);
+
+      setActiveTab("home");
+      setIsCartOpen(false);
+
+      if (!overview.shop.isOpen) {
+        setCheckoutNotice(
+          "ขณะนี้ร้านเพิ่งปิดรับออเดอร์ชั่วคราว จึงยังไม่สามารถชำระเงินได้ครับ"
+        );
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      setIsCheckoutOpen(true);
+    } catch {
+      setIsCartOpen(false);
+      setCheckoutNotice(
+        "ไม่สามารถตรวจสอบสถานะเปิด–ปิดร้านได้ กรุณาลองกดชำระเงินใหม่อีกครั้ง"
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsCheckingShopStatus(false);
+    }
   };
 
   const handleSubmitOrder = async (checkoutForm) => {
@@ -211,6 +242,25 @@ export default function HomePage() {
 
       {/* Responsive Container: 1-column on mobile, 2-pane (Menu + Sticky Cart) on Desktop */}
       <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:pt-6">
+        {checkoutNotice && (
+          <div
+            role="alert"
+            className="mt-4 mb-2 flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-brand-blush px-4 py-3 text-sm font-semibold text-brand-red lg:mt-0 lg:mb-5"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertCircleIcon className="h-5 w-5 shrink-0" />
+              <span>{checkoutNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCheckoutNotice("")}
+              aria-label="ปิดข้อความแจ้งเตือน"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-brand-red/80 transition hover:bg-white/70 hover:text-brand-red"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-7">
           <div className="lg:col-span-8">
             {isLoadingCatalog ? (
