@@ -13,6 +13,11 @@ async function findShopSettings() {
        bank_account_number,
        bank_account_name,
        delivery_fee,
+       announcement_enabled,
+       announcement_title,
+       announcement_message,
+       announcement_version,
+       announcement_updated_at,
        updated_at
      FROM shop_settings
      WHERE id = 1

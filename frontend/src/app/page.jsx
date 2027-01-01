@@ -17,6 +17,7 @@ import MenuItemModal from "@/components/customer/MenuItemModal";
 import CartDrawer from "@/components/customer/CartDrawer";
 import CheckoutModal from "@/components/customer/CheckoutModal";
 import ScrollToTopButton from "@/components/customer/ScrollToTopButton";
+import ShopAnnouncementModal from "@/components/customer/ShopAnnouncementModal";
 import { useCart } from "@/hooks/useCart";
 import {
   DEFAULT_SHOP_SETTINGS,
@@ -32,6 +33,7 @@ import {
   getMyOrders,
   getOrderByToken,
 } from "@/services/orderService";
+import { hasAnnouncementContent } from "@/services/adminAlertService";
 
 const ORDER_STATUS_DOT_CLASS = {
   pending: "bg-amber-500",
@@ -41,6 +43,8 @@ const ORDER_STATUS_DOT_CLASS = {
   completed: "bg-line-green",
   cancelled: "bg-brand-red",
 };
+
+const DISMISSED_ANNOUNCEMENT_KEY = "luckyahome_dismissed_announcement_v1";
 
 export default function HomePage() {
   const router = useRouter();
@@ -56,6 +60,7 @@ export default function HomePage() {
   const [editingCartItem, setEditingCartItem] = useState(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isAnnouncementOpen, setIsAnnouncementOpen] = useState(false);
   const [isCheckingShopStatus, setIsCheckingShopStatus] = useState(false);
   const [checkoutNotice, setCheckoutNotice] = useState("");
   const [activeTab, setActiveTab] = useState("home"); // home | orders
@@ -87,6 +92,20 @@ export default function HomePage() {
       setDeliveryZones(shopOverview.deliveryZones);
       setCategories(menuCatalog.categories);
       setMenuItems(menuCatalog.menuItems);
+
+      const ann = shopOverview.shop?.announcement;
+      if (ann?.enabled && hasAnnouncementContent(ann.message)) {
+        try {
+          const dismissed = window.localStorage.getItem(
+            DISMISSED_ANNOUNCEMENT_KEY
+          );
+          if (String(ann.version || 1) !== dismissed) {
+            setIsAnnouncementOpen(true);
+          }
+        } catch {
+          setIsAnnouncementOpen(true);
+        }
+      }
     } catch (err) {
       setCatalogError(
         err?.message || "ไม่สามารถโหลดข้อมูลร้านและเมนูได้ กรุณาลองใหม่อีกครั้ง"
@@ -355,6 +374,24 @@ export default function HomePage() {
         onEditItem={handleEditCartItem}
         onProceedCheckout={handleProceedCheckout}
       />
+
+      {isAnnouncementOpen && shop.announcement?.enabled && (
+        <ShopAnnouncementModal
+          shopName={shop.shopName}
+          announcement={shop.announcement}
+          onClose={() => {
+            setIsAnnouncementOpen(false);
+            try {
+              window.localStorage.setItem(
+                DISMISSED_ANNOUNCEMENT_KEY,
+                String(shop.announcement?.version || 1)
+              );
+            } catch {
+              // Ignore storage errors
+            }
+          }}
+        />
+      )}
 
       {isCheckoutOpen && (
         <CheckoutModal

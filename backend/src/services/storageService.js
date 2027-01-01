@@ -5,6 +5,7 @@ const path = require("path");
 const UPLOADS_ROOT = path.join(__dirname, "..", "..", "uploads");
 const SLIPS_DIR = path.join(UPLOADS_ROOT, "slips");
 const MENU_DIR = path.join(UPLOADS_ROOT, "menu");
+const ANNOUNCEMENTS_DIR = path.join(UPLOADS_ROOT, "announcements");
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const MIME_TO_EXT = {
@@ -107,10 +108,20 @@ async function deleteMenuImage(publicPath) {
   });
 }
 
+async function saveAnnouncementImage(dataUrl) {
+  return saveBase64Image({
+    dataUrl,
+    targetDir: ANNOUNCEMENTS_DIR,
+    publicPrefix: "/uploads/announcements/",
+    label: "ประกาศ",
+  });
+}
+
 module.exports = {
   UPLOADS_ROOT,
   saveSlipImage,
   deleteSlipImage,
   saveMenuImage,
   deleteMenuImage,
+  saveAnnouncementImage,
 };

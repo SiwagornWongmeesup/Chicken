@@ -33,6 +33,7 @@ import {
   isAdminOrdersCacheFresh,
   updateAdminOrderStatus,
 } from "@/services/adminOrderService";
+import { notifyAdminSidebarBadges } from "@/services/adminSidebarService";
 import { formatQueueCode } from "@/services/orderService";
 import {
   formatSelectedOptionsSummary,
@@ -203,6 +204,12 @@ export default function AdminOrdersBoard() {
         setActiveQueueCount(data.activeQueueCount);
         setErrorMessage("");
         setLastUpdatedAt(new Date());
+
+        if (selectedDate === getTodayDateTH()) {
+          notifyAdminSidebarBadges({
+            activeOrdersCount: Number(data.activeQueueCount) || 0,
+          });
+        }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         setErrorMessage(

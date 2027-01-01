@@ -111,8 +111,34 @@ async function findOrderItemsByOrderIds(orderIds) {
   return rows;
 }
 
+async function getReviewBadgeCounts(reviewsSinceIso = null) {
+  const { rows } = await pool.query(
+    `SELECT
+       COUNT(*)::int AS total_reviews,
+       COUNT(*) FILTER (
+         WHERE $1::timestamptz IS NULL
+            OR COALESCE(reviewed_at, created_at) > $1::timestamptz
+       )::int AS unread_reviews,
+       MAX(COALESCE(reviewed_at, created_at)) AS latest_reviewed_at,
+       NOW() AS server_now
+     FROM orders
+     WHERE review_rating IS NOT NULL`,
+    [reviewsSinceIso]
+  );
+
+  return (
+    rows[0] || {
+      total_reviews: 0,
+      unread_reviews: 0,
+      latest_reviewed_at: null,
+      server_now: new Date().toISOString(),
+    }
+  );
+}
+
 module.exports = {
   getReviewSummaryStats,
+  getReviewBadgeCounts,
   countFilteredReviews,
   findFilteredReviews,
   findOrderItemsByOrderIds,

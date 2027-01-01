@@ -41,6 +41,13 @@ function mapShopRow(row) {
     bankAccountNumber: row.bank_account_number || "",
     bankAccountName: row.bank_account_name || "",
     deliveryFee: Number(row.delivery_fee || 0),
+    announcement: {
+      enabled: Boolean(row.announcement_enabled),
+      title: row.announcement_title || "",
+      message: row.announcement_message || "",
+      version: Number(row.announcement_version) || 1,
+      updatedAt: row.announcement_updated_at || null,
+    },
     updatedAt: row.updated_at,
   };
 }

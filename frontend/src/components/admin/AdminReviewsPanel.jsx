@@ -14,6 +14,7 @@ import {
   X as CloseIcon,
 } from "lucide-react";
 import { fetchAdminReviews } from "@/services/adminReviewService";
+import { markAdminReviewsSeen } from "@/services/adminSidebarService";
 import { formatQueueCode } from "@/services/orderService";
 
 const RATING_FILTER_OPTIONS = [
@@ -150,6 +151,20 @@ export default function AdminReviewsPanel() {
         setPagination(data.pagination);
         setReviews(data.reviews);
         setErrorMessage("");
+
+        if (
+          selectedRating === "all" &&
+          !onlyWithComment &&
+          !appliedSearch &&
+          page === 1 &&
+          data.reviews?.[0]
+        ) {
+          const latestTs =
+            data.reviews[0].reviewedAt || data.reviews[0].createdAt;
+          if (latestTs) {
+            markAdminReviewsSeen(latestTs);
+          }
+        }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         setErrorMessage(

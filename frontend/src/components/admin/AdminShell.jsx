@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -32,8 +32,20 @@ import {
   getTodayDateTH,
   prefetchAdminOrders,
 } from "../../services/adminOrderService";
+import {
+  fetchAdminSidebarBadges,
+  markAdminReviewsSeen,
+  SIDEBAR_BADGES_SYNC_EVENT,
+} from "../../services/adminSidebarService";
 
 const SIDEBAR_STORAGE_KEY = "luckyahome_admin_sidebar_collapsed";
+const SIDEBAR_BADGE_POLL_MS = 15000;
+
+function formatBadgeCount(count) {
+  const num = Number(count) || 0;
+  if (num <= 0) return null;
+  return num > 99 ? "99+" : String(num);
+}
 
 const MAIN_NAV_ITEMS = [
   {
@@ -108,6 +120,27 @@ export default function AdminShell({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingPathname, setPendingPathname] = useState(null);
+  const [badges, setBadges] = useState({
+    activeOrdersCount: 0,
+    unreadReviewsCount: 0,
+    latestReviewedAt: null,
+    serverNow: null,
+  });
+
+  const refreshSidebarBadges = useCallback(async () => {
+    try {
+      const next = await fetchAdminSidebarBadges();
+      setBadges((prev) => ({
+        ...prev,
+        activeOrdersCount: Number(next.activeOrdersCount) || 0,
+        unreadReviewsCount: Number(next.unreadReviewsCount) || 0,
+        latestReviewedAt: next.latestReviewedAt || prev.latestReviewedAt,
+        serverNow: next.serverNow || prev.serverNow,
+      }));
+    } catch {
+      // Keep last known badge counts on transient errors
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -158,6 +191,64 @@ export default function AdminShell({ children }) {
     }, 5000);
     return () => clearTimeout(timer);
   }, [pendingPathname]);
+
+  useEffect(() => {
+    if (!admin) {
+      setBadges({
+        activeOrdersCount: 0,
+        unreadReviewsCount: 0,
+        latestReviewedAt: null,
+        serverNow: null,
+      });
+      return undefined;
+    }
+
+    refreshSidebarBadges();
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshSidebarBadges();
+      }
+    }, SIDEBAR_BADGE_POLL_MS);
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        refreshSidebarBadges();
+      }
+    }
+
+    function handleBadgeSync(event) {
+      const patch = event?.detail?.patch;
+      if (patch && typeof patch === "object") {
+        setBadges((prev) => ({ ...prev, ...patch }));
+      } else {
+        refreshSidebarBadges();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener(SIDEBAR_BADGES_SYNC_EVENT, handleBadgeSync);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener(SIDEBAR_BADGES_SYNC_EVENT, handleBadgeSync);
+    };
+  }, [admin, refreshSidebarBadges]);
+
+  // Clear unread reviews badge once admin enters the reviews page
+  useEffect(() => {
+    if (!admin) return;
+    if (
+      pathname === "/admin352/reviews" ||
+      pathname?.startsWith("/admin352/reviews/")
+    ) {
+      const seenCursor = badges.latestReviewedAt || badges.serverNow;
+      if (seenCursor) {
+        markAdminReviewsSeen(seenCursor);
+      }
+    }
+  }, [admin, pathname, badges.latestReviewedAt, badges.serverNow]);
 
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -277,6 +368,20 @@ export default function AdminShell({ children }) {
     SETTINGS_NAV_ITEM
   );
 
+  const badgeCountByHref = {
+    "/admin352/orders": badges.activeOrdersCount,
+    "/admin352/reviews":
+      effectivePathname === "/admin352/reviews" ||
+      effectivePathname?.startsWith("/admin352/reviews/")
+        ? 0
+        : badges.unreadReviewsCount,
+  };
+
+  const totalMobileBadge =
+    (badgeCountByHref["/admin352/orders"] || 0) +
+    (badgeCountByHref["/admin352/reviews"] || 0);
+  const mobileBadgeText = formatBadgeCount(totalMobileBadge);
+
   const renderSidebarContent = ({ isCompact, isMobileDrawer }) => (
     <div className="flex h-full flex-col">
       {/* Header row: Brand on left, chevron collapse button on right (GeoSpread-style) */}
@@ -350,6 +455,8 @@ export default function AdminShell({ children }) {
         {MAIN_NAV_ITEMS.map((item) => {
           const NavIcon = item.icon;
           const active = isNavItemActive(effectivePathname, item);
+          const badgeCount = badgeCountByHref[item.href] || 0;
+          const badgeText = formatBadgeCount(badgeCount);
 
           return (
             <Link
@@ -358,10 +465,22 @@ export default function AdminShell({ children }) {
               onClick={(event) => handleNavClick(event, item.href)}
               onMouseEnter={() => handleNavPrefetch(item.href)}
               onFocus={() => handleNavPrefetch(item.href)}
-              title={isCompact ? item.label : undefined}
-              aria-label={isCompact ? item.label : undefined}
+              title={
+                isCompact
+                  ? badgeText
+                    ? `${item.label} (${badgeText})`
+                    : item.label
+                  : undefined
+              }
+              aria-label={
+                isCompact
+                  ? badgeText
+                    ? `${item.label} (${badgeText} รายการใหม่)`
+                    : item.label
+                  : undefined
+              }
               aria-current={active ? "page" : undefined}
-              className={`group flex items-center rounded-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
+              className={`group relative flex items-center rounded-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
                 isCompact ? "justify-center px-0 py-3.5" : "gap-3.5 px-4 py-3.5"
               } ${
                 active
@@ -377,10 +496,34 @@ export default function AdminShell({ children }) {
                 }`}
               />
               {!isCompact && (
-                <span className="truncate text-lg md:text-[19px]">
+                <span className="flex-1 truncate text-lg md:text-[19px]">
                   {item.label}
                 </span>
               )}
+              {badgeText &&
+                (isCompact ? (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-1.5 right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums shadow-xs ${
+                      active
+                        ? "bg-brand-red text-white"
+                        : "bg-white text-brand-red"
+                    }`}
+                  >
+                    {badgeText}
+                  </span>
+                ) : (
+                  <span
+                    aria-label={`${badgeCount} รายการ`}
+                    className={`ml-auto inline-flex min-w-7 shrink-0 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums shadow-xs ${
+                      active
+                        ? "bg-brand-red text-white"
+                        : "bg-white text-brand-red"
+                    }`}
+                  >
+                    {badgeText}
+                  </span>
+                ))}
             </Link>
           );
         })}
@@ -504,10 +647,22 @@ export default function AdminShell({ children }) {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              aria-label="เปิดแถบเมนู"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-red text-white shadow-sm transition hover:bg-brand-red-dark"
+              aria-label={
+                mobileBadgeText
+                  ? `เปิดแถบเมนู (${totalMobileBadge} รายการแจ้งเตือน)`
+                  : "เปิดแถบเมนู"
+              }
+              className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-red text-white shadow-sm transition hover:bg-brand-red-dark"
             >
               <MobileMenuIcon className="h-6 w-6" />
+              {mobileBadgeText && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-amber-400 px-1 text-[10px] font-bold text-stone-900 tabular-nums shadow-xs"
+                >
+                  {mobileBadgeText}
+                </span>
+              )}
             </button>
             <div className="min-w-0">
               <p className="truncate text-xl font-bold text-stone-900">

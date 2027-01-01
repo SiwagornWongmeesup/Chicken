@@ -87,6 +87,26 @@ async function countOrdersByStatus(orderDate) {
   return rows;
 }
 
+async function countActiveOrdersForDate(orderDate) {
+  const { rows } = await pool.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
+       COUNT(*) FILTER (WHERE status = 'preparing')::int AS preparing_count,
+       COUNT(*) FILTER (WHERE status IN ('pending', 'preparing'))::int AS active_count
+     FROM orders
+     WHERE order_date = $1`,
+    [orderDate]
+  );
+
+  return (
+    rows[0] || {
+      pending_count: 0,
+      preparing_count: 0,
+      active_count: 0,
+    }
+  );
+}
+
 async function findOrderById(orderId) {
   const { rows } = await pool.query(
     `SELECT *
@@ -132,6 +152,7 @@ module.exports = {
   findOrders,
   findOrderItemsByOrderIds,
   countOrdersByStatus,
+  countActiveOrdersForDate,
   findOrderById,
   updateOrderStatusAtomic,
 };
