@@ -45,6 +45,7 @@ const ORDER_STATUS_DOT_CLASS = {
 };
 
 const DISMISSED_ANNOUNCEMENT_KEY = "luckyahome_dismissed_announcement_v1";
+const VISITED_HOME_SESSION_KEY = "luckyahome_visited_home_v1";
 const ORDERS_TAB_REFRESH_COOLDOWN_MS = 15_000;
 
 export default function HomePage() {
@@ -69,6 +70,21 @@ export default function HomePage() {
   const [latestOrder, setLatestOrder] = useState(null);
   const [myOrders, setMyOrders] = useState([]);
   const lastOrdersRefreshAtRef = useRef(0);
+  const overlayHistoryPushedRef = useRef(false);
+  const closingOverlayFromPopstateRef = useRef(false);
+  const skipOverlayHistoryBackRef = useRef(false);
+
+  const dismissAnnouncement = useCallback(() => {
+    setIsAnnouncementOpen(false);
+    try {
+      window.localStorage.setItem(
+        DISMISSED_ANNOUNCEMENT_KEY,
+        String(shop.announcement?.version || 1)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [shop.announcement?.version]);
 
   const {
     items,
@@ -160,9 +176,73 @@ export default function HomePage() {
   }, [loadMyOrders]);
 
   useEffect(() => {
+    try {
+      window.sessionStorage.setItem(VISITED_HOME_SESSION_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
     loadStorefront();
     loadMyOrders();
   }, [loadStorefront, loadMyOrders]);
+
+  const hasOpenOverlay =
+    Boolean(activeMenuItem) ||
+    isCartOpen ||
+    isCheckoutOpen ||
+    (isAnnouncementOpen && Boolean(shop.announcement?.enabled)) ||
+    activeTab === "orders";
+
+  // Keep hardware / LINE in-app browser Back button closing overlays instead of exiting the site
+  useEffect(() => {
+    if (hasOpenOverlay) {
+      if (!overlayHistoryPushedRef.current) {
+        window.history.pushState(
+          { ...(window.history.state || {}), luckyahomeOverlay: true },
+          ""
+        );
+        overlayHistoryPushedRef.current = true;
+      }
+      return;
+    }
+
+    if (closingOverlayFromPopstateRef.current) {
+      closingOverlayFromPopstateRef.current = false;
+      return;
+    }
+
+    if (skipOverlayHistoryBackRef.current) {
+      skipOverlayHistoryBackRef.current = false;
+      overlayHistoryPushedRef.current = false;
+      return;
+    }
+
+    if (overlayHistoryPushedRef.current) {
+      overlayHistoryPushedRef.current = false;
+      if (window.history.state?.luckyahomeOverlay) {
+        window.history.back();
+      }
+    }
+  }, [hasOpenOverlay]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (!overlayHistoryPushedRef.current) return;
+      overlayHistoryPushedRef.current = false;
+      closingOverlayFromPopstateRef.current = true;
+
+      setIsCheckoutOpen(false);
+      setActiveMenuItem(null);
+      setEditingCartItem(null);
+      setIsCartOpen(false);
+      setActiveTab("home");
+      if (isAnnouncementOpen) {
+        dismissAnnouncement();
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [isAnnouncementOpen, dismissAnnouncement]);
 
   // Escape key & scroll lock for "ออเดอร์ของฉัน" sheet
   useEffect(() => {
@@ -242,6 +322,8 @@ export default function HomePage() {
     });
 
     clearCart();
+    skipOverlayHistoryBackRef.current = true;
+    overlayHistoryPushedRef.current = false;
     setIsCheckoutOpen(false);
     router.push(`/orders/${createdOrder.trackingToken}`);
   };
@@ -384,17 +466,7 @@ export default function HomePage() {
         <ShopAnnouncementModal
           shopName={shop.shopName}
           announcement={shop.announcement}
-          onClose={() => {
-            setIsAnnouncementOpen(false);
-            try {
-              window.localStorage.setItem(
-                DISMISSED_ANNOUNCEMENT_KEY,
-                String(shop.announcement?.version || 1)
-              );
-            } catch {
-              // Ignore storage errors
-            }
-          }}
+          onClose={dismissAnnouncement}
         />
       )}
 
@@ -462,7 +534,11 @@ export default function HomePage() {
                     <Link
                       key={order.trackingToken}
                       href={`/orders/${order.trackingToken}`}
-                      onClick={() => setActiveTab("home")}
+                      onClick={() => {
+                        skipOverlayHistoryBackRef.current = true;
+                        overlayHistoryPushedRef.current = false;
+                        setActiveTab("home");
+                      }}
                       className="flex items-center justify-between rounded-2xl border border-rose-200/70 bg-brand-cream p-3.5 transition hover:border-rose-300"
                     >
                       <div className="min-w-0">

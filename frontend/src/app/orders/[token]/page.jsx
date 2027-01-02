@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   AlertCircle as AlertCircleIcon,
   ArrowLeft as ArrowLeftIcon,
@@ -20,10 +20,13 @@ import {
 import { DEFAULT_SHOP_SETTINGS, fetchShopOverview } from "@/services/shopService";
 
 const ACTIVE_POLL_STATUSES = new Set(["pending", "preparing", "ready", "delivering"]);
+const VISITED_HOME_SESSION_KEY = "luckyahome_visited_home_v1";
 
 export default function OrderTrackingPage() {
+  const router = useRouter();
   const params = useParams();
   const token = Array.isArray(params?.token) ? params.token[0] : params?.token;
+  const directEntryGuardRef = useRef(false);
 
   const [order, setOrder] = useState(() => getCachedOrderByToken(token) || undefined);
   const [shop, setShop] = useState(DEFAULT_SHOP_SETTINGS);
@@ -104,6 +107,36 @@ export default function OrderTrackingPage() {
       isMounted = false;
     };
   }, []);
+
+  // If opened directly from LINE / external link (no Home page in session history),
+  // redirect Back button to Home instead of exiting the LINE in-app browser
+  useEffect(() => {
+    let visitedHome = false;
+    try {
+      visitedHome = window.sessionStorage.getItem(VISITED_HOME_SESSION_KEY) === "1";
+    } catch {
+      visitedHome = false;
+    }
+
+    if (visitedHome) return undefined;
+
+    if (!directEntryGuardRef.current) {
+      window.history.pushState(
+        { ...(window.history.state || {}), luckyahomeOrderGuard: true },
+        ""
+      );
+      directEntryGuardRef.current = true;
+    }
+
+    const handlePopState = () => {
+      if (!directEntryGuardRef.current) return;
+      directEntryGuardRef.current = false;
+      router.replace("/");
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [router]);
 
   // Auto-refresh status every 15 seconds while the order is still in progress and tab is visible
   useEffect(() => {
