@@ -29,9 +29,7 @@ import {
   resolveAnnouncementHtmlAssets,
   uploadAdminAlertImage,
 } from "@/services/adminAlertService";
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+import { compressImageFileToDataUrl } from "@/services/imageCompressService";
 
 const COLOR_SWATCHES = [
   { label: "ดำเข้ม", value: "#1c1917" },
@@ -41,15 +39,6 @@ const COLOR_SWATCHES = [
   { label: "น้ำเงิน", value: "#2563eb" },
   { label: "เทา", value: "#57534e" },
 ];
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
-    reader.readAsDataURL(file);
-  });
-}
 
 function ToolbarButton({
   active = false,
@@ -145,21 +134,16 @@ export default function AnnouncementRichEditor({
     event.target.value = "";
     if (!file || !editor) return;
 
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      onError?.("รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WEBP เท่านั้น");
-      return;
-    }
-
-    if (file.size > MAX_IMAGE_BYTES) {
-      onError?.("ขนาดรูปภาพต้องไม่เกิน 5 MB");
-      return;
-    }
-
     setUploadingImage(true);
     onError?.("");
 
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await compressImageFileToDataUrl(file, {
+        maxWidth: 1400,
+        maxHeight: 1400,
+        quality: 0.82,
+        label: "ประกาศ",
+      });
       const { resolvedUrl } = await uploadAdminAlertImage(dataUrl);
       editor
         .chain()

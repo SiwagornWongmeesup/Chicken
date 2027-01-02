@@ -16,6 +16,7 @@ import {
   X as CloseIcon,
 } from "lucide-react";
 import { getSavedCustomerProfile, isValidThaiPhone } from "@/services/orderService";
+import { compressImageFileToDataUrl } from "@/services/imageCompressService";
 import {
   calculateDeliveryFee,
   DELIVERY_ZONES,
@@ -104,33 +105,26 @@ export default function CheckoutModal({
     copyTimerRef.current = window.setTimeout(() => setCopyStatus("idle"), 2500);
   };
 
-  const handleSlipChange = (event) => {
+  const handleSlipChange = async (event) => {
     setErrorMessage("");
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setErrorMessage("กรุณาอัปโหลดไฟล์รูปภาพสลิปเท่านั้น (JPG, PNG, WEBP)");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage("ขนาดไฟล์สลิปต้องไม่เกิน 5 MB");
-      event.target.value = "";
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setSlipPreviewUrl(typeof reader.result === "string" ? reader.result : "");
+    try {
+      const compressedDataUrl = await compressImageFileToDataUrl(file, {
+        maxWidth: 1200,
+        maxHeight: 1600,
+        quality: 0.82,
+        label: "สลิป",
+      });
+      setSlipPreviewUrl(compressedDataUrl);
       setSlipFileName(file.name);
-    };
-    reader.onerror = () => {
-      setErrorMessage("ไม่สามารถอ่านไฟล์รูปสลิปได้ กรุณาลองเลือกรูปใหม่อีกครั้ง");
+    } catch (err) {
+      setErrorMessage(
+        err?.message || "ไม่สามารถอ่านไฟล์รูปสลิปได้ กรุณาลองเลือกรูปใหม่อีกครั้ง"
+      );
       event.target.value = "";
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const showError = (msg) => {

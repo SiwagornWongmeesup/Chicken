@@ -1,5 +1,10 @@
-const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const USE_SAME_ORIGIN_API =
+  process.env.NEXT_PUBLIC_USE_SAME_ORIGIN_API === "true" ||
+  (process.env.NODE_ENV === "production" && !process.env.NEXT_PUBLIC_API_URL);
+
+const RAW_API_BASE_URL = USE_SAME_ORIGIN_API
+  ? ""
+  : process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, "");
 

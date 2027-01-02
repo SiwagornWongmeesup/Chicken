@@ -1,13 +1,7 @@
 import { apiRequest, resolveAssetUrl } from "./apiClient";
+import { compressImageFileToDataUrl } from "./imageCompressService";
 
 const PREFETCH_FRESH_MS = 10_000;
-const MAX_MENU_IMAGE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MENU_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-]);
 
 let cachedCatalogEntry = null;
 let inflightCatalogPromise = null;
@@ -110,32 +104,11 @@ export function prefetchAdminMenuCatalog() {
 }
 
 export function readMenuImageAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    if (!file) {
-      reject(new Error("กรุณาเลือกไฟล์รูปภาพเมนู"));
-      return;
-    }
-    if (!ALLOWED_MENU_IMAGE_TYPES.has(file.type)) {
-      reject(new Error("รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WEBP เท่านั้น"));
-      return;
-    }
-    if (file.size > MAX_MENU_IMAGE_BYTES) {
-      reject(new Error("ขนาดไฟล์รูปภาพต้องไม่เกิน 5 MB"));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่"));
-      }
-    };
-    reader.onerror = () => {
-      reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่"));
-    };
-    reader.readAsDataURL(file);
+  return compressImageFileToDataUrl(file, {
+    maxWidth: 1200,
+    maxHeight: 1200,
+    quality: 0.82,
+    label: "เมนู",
   });
 }
 

@@ -119,6 +119,10 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Luckyahome Express backend running on http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Luckyahome Express backend running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
