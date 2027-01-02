@@ -1,5 +1,14 @@
 const adminMenuRepository = require("../repositories/adminMenuRepository");
 const storageService = require("./storageService");
+const shopService = require("./shopService");
+
+function withMenuCacheInvalidation(fn) {
+  return async (...args) => {
+    const result = await fn(...args);
+    shopService.invalidateMenuCache();
+    return result;
+  };
+}
 
 function createHttpError(message, statusCode = 400) {
   const err = new Error(message);
@@ -714,19 +723,19 @@ async function deleteOption(optionId) {
 
 module.exports = {
   getMenuCatalog,
-  createCategory,
-  updateCategory,
-  deleteCategory,
-  createMenuItem,
-  updateMenuItem,
-  updateMenuItemAvailability,
-  deleteMenuItem,
-  createOptionGroup,
-  updateOptionGroup,
-  deleteOptionGroup,
-  cloneOptionGroupsToMenuItem,
-  createOption,
-  updateOption,
-  updateOptionAvailability,
-  deleteOption,
+  createCategory: withMenuCacheInvalidation(createCategory),
+  updateCategory: withMenuCacheInvalidation(updateCategory),
+  deleteCategory: withMenuCacheInvalidation(deleteCategory),
+  createMenuItem: withMenuCacheInvalidation(createMenuItem),
+  updateMenuItem: withMenuCacheInvalidation(updateMenuItem),
+  updateMenuItemAvailability: withMenuCacheInvalidation(updateMenuItemAvailability),
+  deleteMenuItem: withMenuCacheInvalidation(deleteMenuItem),
+  createOptionGroup: withMenuCacheInvalidation(createOptionGroup),
+  updateOptionGroup: withMenuCacheInvalidation(updateOptionGroup),
+  deleteOptionGroup: withMenuCacheInvalidation(deleteOptionGroup),
+  cloneOptionGroupsToMenuItem: withMenuCacheInvalidation(cloneOptionGroupsToMenuItem),
+  createOption: withMenuCacheInvalidation(createOption),
+  updateOption: withMenuCacheInvalidation(updateOption),
+  updateOptionAvailability: withMenuCacheInvalidation(updateOptionAvailability),
+  deleteOption: withMenuCacheInvalidation(deleteOption),
 };

@@ -10,7 +10,13 @@ import {
   SearchX as SearchNotFoundIcon,
 } from "lucide-react";
 import OrderStatusTracker from "@/components/customer/OrderStatusTracker";
-import { getMyOrders, getOrderByToken } from "@/services/orderService";
+import {
+  getCachedMyOrders,
+  getCachedOrderByToken,
+  getMyOrders,
+  getOrderByToken,
+  isOrderFinalStatus,
+} from "@/services/orderService";
 import { DEFAULT_SHOP_SETTINGS, fetchShopOverview } from "@/services/shopService";
 
 const ACTIVE_POLL_STATUSES = new Set(["pending", "preparing", "ready", "delivering"]);
@@ -19,11 +25,13 @@ export default function OrderTrackingPage() {
   const params = useParams();
   const token = Array.isArray(params?.token) ? params.token[0] : params?.token;
 
-  const [order, setOrder] = useState(undefined);
+  const [order, setOrder] = useState(() => getCachedOrderByToken(token) || undefined);
   const [shop, setShop] = useState(DEFAULT_SHOP_SETTINGS);
-  const [myOrders, setMyOrders] = useState([]);
+  const [myOrders, setMyOrders] = useState(() => getCachedMyOrders() || []);
   const [loadError, setLoadError] = useState("");
-  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(() =>
+    getCachedOrderByToken(token) ? new Date().toISOString() : null
+  );
 
   const loadOrder = useCallback(async () => {
     if (!token) {
@@ -37,6 +45,18 @@ export default function OrderTrackingPage() {
       setOrder(fetchedOrder);
       setLoadError("");
       setLastUpdatedAt(new Date().toISOString());
+
+      if (fetchedOrder) {
+        setMyOrders((prev) => {
+          const idx = prev.findIndex(
+            (entry) => entry.trackingToken === fetchedOrder.trackingToken
+          );
+          if (idx < 0) return prev;
+          const next = [...prev];
+          next[idx] = fetchedOrder;
+          return next;
+        });
+      }
     } catch (err) {
       setLoadError(
         err?.message || "ไม่สามารถโหลดข้อมูลออเดอร์ได้ กรุณาลองใหม่อีกครั้ง"
@@ -45,10 +65,23 @@ export default function OrderTrackingPage() {
     }
   }, [token]);
 
+  // Switch instantly from cache when tapping between orders; skip redundant GET for finalized orders
   useEffect(() => {
-    loadOrder();
-  }, [loadOrder]);
+    const cached = getCachedOrderByToken(token);
+    if (cached) {
+      setOrder(cached);
+      setLoadError("");
+      setLastUpdatedAt(new Date().toISOString());
 
+      if (isOrderFinalStatus(cached)) {
+        return;
+      }
+    }
+
+    loadOrder();
+  }, [token, loadOrder]);
+
+  // Load shop info & device order history ONCE on mount (1 batch request, not repeated per token switch)
   useEffect(() => {
     let isMounted = true;
     fetchShopOverview()
@@ -70,13 +103,15 @@ export default function OrderTrackingPage() {
     return () => {
       isMounted = false;
     };
-  }, [token]);
+  }, []);
 
-  // Auto-refresh status every 15 seconds while the order is still in progress
+  // Auto-refresh status every 15 seconds while the order is still in progress and tab is visible
   useEffect(() => {
     if (!order || !ACTIVE_POLL_STATUSES.has(order.status)) return;
     const timer = window.setInterval(() => {
-      loadOrder();
+      if (document.visibilityState === "visible") {
+        loadOrder();
+      }
     }, 15000);
     return () => window.clearInterval(timer);
   }, [order, loadOrder]);

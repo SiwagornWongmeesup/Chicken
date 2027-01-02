@@ -7,6 +7,7 @@ import {
   ArrowUpDown as SortIcon,
   Bike as DeliveryIcon,
   Calendar as CalendarIcon,
+  Check as CheckIcon,
   CheckCircle2 as CheckCircleIcon,
   ChefHat as ChefHatIcon,
   ChevronDown as ChevronDownIcon,
@@ -174,6 +175,8 @@ export default function AdminOrdersBoard() {
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [expandedOrderIds, setExpandedOrderIds] = useState(() => new Set());
   const [slipModalOrder, setSlipModalOrder] = useState(null);
+  const [readyChecklistOrder, setReadyChecklistOrder] = useState(null);
+  const [checkedItemIds, setCheckedItemIds] = useState(() => new Set());
   const [cancelModalOrder, setCancelModalOrder] = useState(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState("");
@@ -318,18 +321,38 @@ export default function AdminOrdersBoard() {
   }, [loadOrders]);
 
   useEffect(() => {
-    if (!slipModalOrder && !cancelModalOrder) return undefined;
+    if (!slipModalOrder && !cancelModalOrder && !readyChecklistOrder) {
+      return undefined;
+    }
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
         setSlipModalOrder(null);
         setCancelModalOrder(null);
+        setReadyChecklistOrder(null);
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [slipModalOrder, cancelModalOrder]);
+  }, [slipModalOrder, cancelModalOrder, readyChecklistOrder]);
+
+  function openReadyChecklistModal(order) {
+    setReadyChecklistOrder(order);
+    setCheckedItemIds(new Set());
+  }
+
+  function toggleChecklistItem(itemId) {
+    setCheckedItemIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (!feedbackNotice) return undefined;
@@ -358,6 +381,10 @@ export default function AdminOrdersBoard() {
 
       if (slipModalOrder?.id === order.id) {
         setSlipModalOrder(null);
+      }
+      if (readyChecklistOrder?.id === order.id) {
+        setReadyChecklistOrder(null);
+        setCheckedItemIds(new Set());
       }
       if (cancelModalOrder?.id === order.id) {
         setCancelModalOrder(null);
@@ -904,9 +931,16 @@ export default function AdminOrdersBoard() {
                     <button
                       type="button"
                       disabled={isUpdating}
-                      onClick={() =>
-                        handleStatusTransition(order, nextAction.nextStatus)
-                      }
+                      onClick={() => {
+                        if (
+                          order.status === "preparing" &&
+                          nextAction.nextStatus === "ready"
+                        ) {
+                          openReadyChecklistModal(order);
+                          return;
+                        }
+                        handleStatusTransition(order, nextAction.nextStatus);
+                      }}
                       className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${nextAction.buttonClass}`}
                     >
                       {isUpdating ? (
@@ -1029,6 +1063,202 @@ export default function AdminOrdersBoard() {
           </div>
         </div>
       )}
+
+      {/* Kitchen packing checklist modal (preparing -> ready) */}
+      {readyChecklistOrder && (() => {
+        const checklistItems = Array.isArray(readyChecklistOrder.items)
+          ? readyChecklistOrder.items
+          : [];
+        const totalRows = checklistItems.length;
+        const checkedCount = checklistItems.filter((item) =>
+          checkedItemIds.has(item.id)
+        ).length;
+        const remainingCount = Math.max(0, totalRows - checkedCount);
+        const allChecked = totalRows === 0 || checkedCount === totalRows;
+        const progressPercent =
+          totalRows > 0 ? Math.round((checkedCount / totalRows) * 100) : 100;
+        const isConfirmingReady = updatingOrderId === readyChecklistOrder.id;
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ready-checklist-title"
+            onClick={() => {
+              if (!isConfirmingReady) setReadyChecklistOrder(null);
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-brand-sand px-5 py-4">
+                <div>
+                  <h2
+                    id="ready-checklist-title"
+                    className="text-lg font-bold text-stone-900"
+                  >
+                    เช็กรายการก่อนทำเสร็จ · คิว #
+                    {formatQueueCode(readyChecklistOrder.queueNumber)}
+                  </h2>
+                  <p className="mt-0.5 text-sm text-stone-600">
+                    คุณ{readyChecklistOrder.customerName} · ติ๊กครบทุกเมนูและซอสก่อนส่งต่อ
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isConfirmingReady}
+                  onClick={() => setReadyChecklistOrder(null)}
+                  aria-label="ปิดหน้าต่างเช็กรายการอาหาร"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-stone-100 text-stone-600 transition hover:bg-stone-200 disabled:opacity-50"
+                >
+                  <CloseIcon className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Progress strip */}
+              <div className="border-b border-brand-sand bg-brand-cream/60 px-5 py-3">
+                <div className="flex items-center justify-between text-xs font-semibold sm:text-sm">
+                  <span
+                    className={
+                      allChecked ? "text-emerald-700" : "text-stone-700"
+                    }
+                  >
+                    {allChecked
+                      ? "เช็กครบทุกรายการแล้ว พร้อมยืนยัน!"
+                      : `เหลืออีก ${remainingCount} รายการที่ต้องเช็ก`}
+                  </span>
+                  <span className="tabular-nums text-stone-600">
+                    {checkedCount} / {totalRows} รายการ
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-stone-200">
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      allChecked ? "bg-emerald-600" : "bg-brand-red"
+                    }`}
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Checklist body */}
+              <div className="flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5">
+                {readyChecklistOrder.customerNote && (
+                  <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 sm:text-sm">
+                    <NoteIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                    <p>
+                      <span className="font-bold">หมายเหตุจากลูกค้า: </span>
+                      {readyChecklistOrder.customerNote}
+                    </p>
+                  </div>
+                )}
+
+                {checklistItems.map((item) => {
+                  const isChecked = checkedItemIds.has(item.id);
+                  const addonsText = formatSelectedOptionsSummary(
+                    item.addonsSnapshot
+                  );
+
+                  return (
+                    <label
+                      key={item.id}
+                      className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition select-none ${
+                        isChecked
+                          ? "border-emerald-300 bg-emerald-50/70"
+                          : "border-brand-sand bg-white hover:border-brand-red/40 hover:bg-brand-cream/40"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleChecklistItem(item.id)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition ${
+                          isChecked
+                            ? "border-emerald-600 bg-emerald-600 text-white"
+                            : "border-stone-300 bg-white text-transparent"
+                        }`}
+                      >
+                        <CheckIcon className="h-4 w-4 stroke-[3]" />
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-sm font-semibold sm:text-base ${
+                            isChecked
+                              ? "text-emerald-950 line-through decoration-emerald-600/60"
+                              : "text-stone-900"
+                          }`}
+                        >
+                          <span
+                            className={`mr-1.5 inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums ${
+                              isChecked
+                                ? "bg-emerald-200/80 text-emerald-900"
+                                : "bg-brand-blush text-brand-red"
+                            }`}
+                          >
+                            x{item.quantity}
+                          </span>
+                          {item.itemNameSnapshot}
+                        </p>
+
+                        {addonsText && (
+                          <p className="mt-1 text-xs font-medium leading-relaxed text-stone-600 sm:text-sm">
+                            + {addonsText}
+                          </p>
+                        )}
+
+                        {item.itemNote && (
+                          <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">
+                            โน้ตเมนู: {item.itemNote}
+                          </p>
+                        )}
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {/* Footer */}
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-brand-sand bg-white px-5 py-4">
+                <button
+                  type="button"
+                  disabled={isConfirmingReady}
+                  onClick={() => setReadyChecklistOrder(null)}
+                  className="cursor-pointer rounded-2xl border border-stone-200 px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+                >
+                  ย้อนกลับ
+                </button>
+                <button
+                  type="button"
+                  disabled={!allChecked || isConfirmingReady}
+                  onClick={() =>
+                    handleStatusTransition(readyChecklistOrder, "ready")
+                  }
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-brand-red px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-brand-red-dark disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500"
+                >
+                  {isConfirmingReady ? (
+                    <LoadingSpinnerIcon className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <PackageCheckIcon className="h-4 w-4" />
+                  )}
+                  <span>
+                    {allChecked
+                      ? "ยืนยันทำอาหารเสร็จครบแล้ว"
+                      : `ติ๊กให้ครบก่อน (${checkedCount}/${totalRows})`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Cancel order modal */}
       {cancelModalOrder && (

@@ -146,6 +146,39 @@ async function findOrderByTrackingToken(trackingToken) {
   };
 }
 
+async function findOrdersByTrackingTokens(trackingTokens) {
+  if (!Array.isArray(trackingTokens) || trackingTokens.length === 0) {
+    return { orderRows: [], itemRows: [] };
+  }
+
+  const orderResult = await pool.query(
+    `SELECT *
+     FROM orders
+     WHERE tracking_token = ANY($1::text[])
+     ORDER BY created_at DESC, id DESC`,
+    [trackingTokens]
+  );
+
+  const orderRows = orderResult.rows;
+  if (orderRows.length === 0) {
+    return { orderRows: [], itemRows: [] };
+  }
+
+  const orderIds = orderRows.map((row) => Number(row.id));
+  const itemsResult = await pool.query(
+    `SELECT *
+     FROM order_items
+     WHERE order_id = ANY($1::bigint[])
+     ORDER BY order_id ASC, id ASC`,
+    [orderIds]
+  );
+
+  return {
+    orderRows,
+    itemRows: itemsResult.rows,
+  };
+}
+
 async function countQueuesAhead(orderDate, queueNumber) {
   const { rows } = await pool.query(
     `SELECT COUNT(*)::int AS queues_ahead
@@ -156,6 +189,33 @@ async function countQueuesAhead(orderDate, queueNumber) {
     [orderDate, queueNumber]
   );
   return rows[0]?.queues_ahead || 0;
+}
+
+async function countQueuesAheadByOrderIds(orderIds) {
+  const map = new Map();
+  if (!Array.isArray(orderIds) || orderIds.length === 0) {
+    return map;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT
+       target.id,
+       (
+         SELECT COUNT(*)::int
+         FROM orders ahead
+         WHERE ahead.order_date = target.order_date
+           AND ahead.queue_number < target.queue_number
+           AND ahead.status IN ('pending', 'preparing')
+       ) AS queues_ahead
+     FROM orders target
+     WHERE target.id = ANY($1::bigint[])`,
+    [orderIds]
+  );
+
+  for (const row of rows) {
+    map.set(Number(row.id), Number(row.queues_ahead) || 0);
+  }
+  return map;
 }
 
 async function saveOrderReview(orderId, { rating, comment }) {
@@ -177,6 +237,8 @@ module.exports = {
   findMenuItemsByIds,
   createOrderWithItems,
   findOrderByTrackingToken,
+  findOrdersByTrackingTokens,
   countQueuesAhead,
+  countQueuesAheadByOrderIds,
   saveOrderReview,
 };

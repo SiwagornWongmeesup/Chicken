@@ -1,5 +1,18 @@
 const shopRepository = require("../repositories/shopRepository");
 
+const MENU_CACHE_TTL_MS = 60_000;
+let cachedMenuCatalog = null;
+let menuCatalogExpiresAt = 0;
+let menuCatalogInFlight = null;
+let menuCacheGeneration = 0;
+
+function invalidateMenuCache() {
+  menuCacheGeneration += 1;
+  cachedMenuCatalog = null;
+  menuCatalogExpiresAt = 0;
+  menuCatalogInFlight = null;
+}
+
 const DELIVERY_ZONES = [
   {
     id: "nearby",
@@ -73,7 +86,7 @@ async function getShopOverview() {
   };
 }
 
-async function getMenuCatalog() {
+async function fetchMenuCatalogFromDb() {
   const categoryRows = await shopRepository.findActiveCategories();
   const categories = categoryRows.map((row) => ({
     id: Number(row.id),
@@ -152,9 +165,43 @@ async function getMenuCatalog() {
   };
 }
 
+/**
+ * Returns storefront menu catalog using a 60s server-side in-memory cache
+ * with in-flight deduplication and instant invalidation when admin edits menu.
+ */
+async function getMenuCatalog() {
+  const now = Date.now();
+  if (cachedMenuCatalog && now < menuCatalogExpiresAt) {
+    return cachedMenuCatalog;
+  }
+
+  if (menuCatalogInFlight) {
+    return menuCatalogInFlight;
+  }
+
+  const generation = menuCacheGeneration;
+  const promise = fetchMenuCatalogFromDb()
+    .then((catalog) => {
+      if (generation === menuCacheGeneration) {
+        cachedMenuCatalog = catalog;
+        menuCatalogExpiresAt = Date.now() + MENU_CACHE_TTL_MS;
+      }
+      return catalog;
+    })
+    .finally(() => {
+      if (menuCatalogInFlight === promise) {
+        menuCatalogInFlight = null;
+      }
+    });
+
+  menuCatalogInFlight = promise;
+  return promise;
+}
+
 module.exports = {
   DELIVERY_ZONES,
   getTodayDateTH,
   getShopOverview,
   getMenuCatalog,
+  invalidateMenuCache,
 };

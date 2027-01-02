@@ -3,10 +3,12 @@ const orderRepository = require("../repositories/orderRepository");
 const shopRepository = require("../repositories/shopRepository");
 const shopService = require("./shopService");
 const storageService = require("./storageService");
+const pushNotificationService = require("./pushNotificationService");
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVE_QUEUE_STATUSES = new Set(["pending", "preparing"]);
+const MAX_LOOKUP_TOKENS = 10;
 
 function createHttpError(message, statusCode = 400) {
   const err = new Error(message);
@@ -264,7 +266,9 @@ async function createOrder(input) {
       Number(orderRow.queue_number)
     );
 
-    return mapOrderResponse(orderRow, itemRows, queuesAhead);
+    const response = mapOrderResponse(orderRow, itemRows, queuesAhead);
+    void pushNotificationService.notifyNewOrder(response);
+    return response;
   } catch (err) {
     await storageService.deleteSlipImage(slipImageUrl);
     throw err;
@@ -292,6 +296,59 @@ async function getOrderByToken(trackingToken) {
   return mapOrderResponse(orderRow, itemRows, queuesAhead);
 }
 
+async function getOrdersByTokens(rawTokens) {
+  if (!Array.isArray(rawTokens) || rawTokens.length === 0) {
+    return [];
+  }
+
+  const validTokens = [];
+  const seen = new Set();
+  for (const token of rawTokens) {
+    if (typeof token !== "string") continue;
+    const trimmed = token.trim();
+    if (!UUID_REGEX.test(trimmed) || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    validTokens.push(trimmed);
+    if (validTokens.length >= MAX_LOOKUP_TOKENS) break;
+  }
+
+  if (validTokens.length === 0) {
+    return [];
+  }
+
+  const { orderRows, itemRows } =
+    await orderRepository.findOrdersByTrackingTokens(validTokens);
+
+  if (orderRows.length === 0) {
+    return [];
+  }
+
+  const itemsByOrderId = new Map();
+  for (const item of itemRows) {
+    const orderId = Number(item.order_id);
+    if (!itemsByOrderId.has(orderId)) {
+      itemsByOrderId.set(orderId, []);
+    }
+    itemsByOrderId.get(orderId).push(item);
+  }
+
+  const activeOrderIds = orderRows
+    .filter((row) => ACTIVE_QUEUE_STATUSES.has(row.status))
+    .map((row) => Number(row.id));
+
+  const queuesAheadById =
+    await orderRepository.countQueuesAheadByOrderIds(activeOrderIds);
+
+  return orderRows.map((row) => {
+    const orderId = Number(row.id);
+    return mapOrderResponse(
+      row,
+      itemsByOrderId.get(orderId) || [],
+      queuesAheadById.get(orderId) || 0
+    );
+  });
+}
+
 async function submitOrderReview(trackingToken, { rating, comment }) {
   if (typeof trackingToken !== "string" || !UUID_REGEX.test(trackingToken)) {
     throw createHttpError("ไม่พบข้อมูลออเดอร์", 404);
@@ -316,11 +373,14 @@ async function submitOrderReview(trackingToken, { rating, comment }) {
     comment: (comment || "").trim(),
   });
 
-  return mapOrderResponse(updatedRow, itemRows, 0);
+  const response = mapOrderResponse(updatedRow, itemRows, 0);
+  void pushNotificationService.notifyNewReview(response);
+  return response;
 }
 
 module.exports = {
   createOrder,
   getOrderByToken,
+  getOrdersByTokens,
   submitOrderReview,
 };

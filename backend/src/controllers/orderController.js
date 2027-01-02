@@ -23,6 +23,13 @@ const reviewSchema = z.object({
   comment: z.string().max(500).optional().default(""),
 });
 
+const lookupOrdersSchema = z.object({
+  tokens: z
+    .array(z.string().trim().min(1))
+    .max(10, "ดึงประวัติได้สูงสุดครั้งละ 10 ออเดอร์")
+    .default([]),
+});
+
 function formatZodError(error) {
   const firstIssue = error.issues?.[0];
   return firstIssue?.message || "ข้อมูลที่ส่งมาไม่ถูกต้อง";
@@ -54,6 +61,23 @@ async function getOrderByToken(req, res, next) {
   }
 }
 
+async function lookupOrdersByTokens(req, res, next) {
+  try {
+    const parsed = lookupOrdersSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: formatZodError(parsed.error),
+      });
+    }
+
+    const orders = await orderService.getOrdersByTokens(parsed.data.tokens);
+    return res.json({ ok: true, orders });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function submitOrderReview(req, res, next) {
   try {
     const parsed = reviewSchema.safeParse(req.body);
@@ -74,5 +98,6 @@ async function submitOrderReview(req, res, next) {
 module.exports = {
   createOrder,
   getOrderByToken,
+  lookupOrdersByTokens,
   submitOrderReview,
 };

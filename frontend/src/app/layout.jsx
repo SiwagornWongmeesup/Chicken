@@ -3,6 +3,20 @@ import "./globals.css";
 export const metadata = {
   title: "Luckyahome — ข้าวไก่ทอด & ของทอดจัดส่งถึงบ้าน",
   description: "สั่งข้าวไก่ทอดและของทอดออนไลน์ เช็กคิวก่อนหน้า และติดตามสถานะออเดอร์ได้ทันที",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Luckyahome",
+  },
+  icons: {
+    icon: "/images/logo.png",
+    apple: "/images/logo.png",
+  },
+};
+
+export const viewport = {
+  themeColor: "#c61b26",
 };
 
 export default function RootLayout({ children }) {

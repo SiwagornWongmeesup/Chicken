@@ -160,9 +160,39 @@ export default function AdminFinancePanel() {
 
   const recordTitleInputRef = useRef(null);
   const requestSeqRef = useRef(0);
+  const cacheRef = useRef(new Map());
 
   const loadOverview = useCallback(
-    async ({ silent = false } = {}) => {
+    async ({ silent = false, bypassCache = false } = {}) => {
+      const cacheKey = `${activeQuery.preset}|${activeQuery.startDate}|${activeQuery.endDate}`;
+
+      if (bypassCache) {
+        cacheRef.current.clear();
+      } else {
+        const cached = cacheRef.current.get(cacheKey);
+        if (cached && Date.now() - cached.updatedAt < 30_000) {
+          requestSeqRef.current += 1;
+          setOverview(cached.data);
+          setDraftStartDate(cached.data.range.startDate || todayDate);
+          setDraftEndDate(cached.data.range.endDate || todayDate);
+          setHoveredChartDate(null);
+          setCostDrafts((prev) => {
+            const next = {};
+            for (const menu of cached.data.menuCosts) {
+              next[menu.id] =
+                prev[menu.id] !== undefined && prev[menu.id] !== String(menu.costPrice)
+                  ? prev[menu.id]
+                  : String(menu.costPrice);
+            }
+            return next;
+          });
+          setErrorMessage("");
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+      }
+
       const seq = ++requestSeqRef.current;
 
       if (silent) {
@@ -174,6 +204,12 @@ export default function AdminFinancePanel() {
       try {
         const data = await fetchAdminFinanceOverview(activeQuery);
         if (seq !== requestSeqRef.current) return;
+
+        if (cacheRef.current.size >= 20) {
+          const oldestKey = cacheRef.current.keys().next().value;
+          cacheRef.current.delete(oldestKey);
+        }
+        cacheRef.current.set(cacheKey, { data, updatedAt: Date.now() });
 
         setOverview(data);
         setDraftStartDate(data.range.startDate || todayDate);
@@ -206,7 +242,7 @@ export default function AdminFinancePanel() {
   );
 
   useEffect(() => {
-    loadOverview({ silent: false });
+    loadOverview({ silent: false, bypassCache: false });
   }, [loadOverview]);
 
   useEffect(() => {
@@ -419,7 +455,7 @@ export default function AdminFinancePanel() {
           ? "บันทึกรายรับเรียบร้อยแล้ว"
           : "บันทึกรายจ่ายเรียบร้อยแล้ว"
       );
-      await loadOverview({ silent: true });
+      await loadOverview({ silent: true, bypassCache: true });
     } catch (err) {
       setModalError(
         err?.message || "ไม่สามารถบันทึกรายการได้ กรุณาลองใหม่อีกครั้ง"
@@ -437,7 +473,7 @@ export default function AdminFinancePanel() {
     try {
       await deleteAdminFinanceTransaction(tx.id);
       setFeedbackNotice(`ลบรายการ "${tx.title}" เรียบร้อยแล้ว`);
-      await loadOverview({ silent: true });
+      await loadOverview({ silent: true, bypassCache: true });
     } catch (err) {
       setErrorMessage(err?.message || "ไม่สามารถลบรายการได้ กรุณาลองใหม่");
     } finally {
@@ -473,7 +509,7 @@ export default function AdminFinancePanel() {
       setFeedbackNotice(
         `บันทึกต้นทุนเมนู "${updated.name}" (${formatNumberPlain(updated.costPrice)}.- / ชิ้น) เรียบร้อยแล้ว`
       );
-      await loadOverview({ silent: true });
+      await loadOverview({ silent: true, bypassCache: true });
     } catch (err) {
       setErrorMessage(
         err?.message || "ไม่สามารถบันทึกต้นทุนเมนูได้ กรุณาลองใหม่"
@@ -499,7 +535,7 @@ export default function AdminFinancePanel() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => loadOverview({ silent: true })}
+            onClick={() => loadOverview({ silent: true, bypassCache: true })}
             disabled={loading || refreshing}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand-sand bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-700 shadow-xs transition hover:border-brand-red/40 hover:bg-brand-blush/50 hover:text-brand-red disabled:opacity-60"
           >

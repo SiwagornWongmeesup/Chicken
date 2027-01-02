@@ -3,6 +3,12 @@ import { apiRequest, resolveAssetUrl } from "./apiClient";
 const MY_TOKENS_STORAGE_KEY = "luckyahome_my_order_tokens_v1";
 const LATEST_TOKEN_STORAGE_KEY = "luckyahome_latest_order_token_v3";
 const PROFILE_STORAGE_KEY = "luckyahome_mock_profile_v1";
+const MAX_STORED_MY_ORDERS = 10;
+
+const FINAL_ORDER_STATUSES = new Set(["completed", "cancelled"]);
+const orderCacheByToken = new Map();
+let myOrdersCache = null;
+let myOrdersInFlight = null;
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,12 +22,46 @@ function normalizeOrder(order) {
   };
 }
 
+function cacheOrder(order) {
+  if (!order?.trackingToken) return;
+  orderCacheByToken.set(order.trackingToken, {
+    order,
+    updatedAt: Date.now(),
+  });
+
+  if (Array.isArray(myOrdersCache)) {
+    const idx = myOrdersCache.findIndex(
+      (entry) => entry.trackingToken === order.trackingToken
+    );
+    if (idx >= 0) {
+      const next = [...myOrdersCache];
+      next[idx] = order;
+      myOrdersCache = next;
+    } else {
+      myOrdersCache = [order, ...myOrdersCache].slice(0, MAX_STORED_MY_ORDERS);
+    }
+  }
+}
+
+export function isOrderFinalStatus(order) {
+  return Boolean(order && FINAL_ORDER_STATUSES.has(order.status));
+}
+
+export function getCachedOrderByToken(token) {
+  if (!token || typeof token !== "string") return null;
+  return orderCacheByToken.get(token)?.order || null;
+}
+
+export function getCachedMyOrders() {
+  return Array.isArray(myOrdersCache) ? myOrdersCache : null;
+}
+
 function readMyOrderTokens() {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(MY_TOKENS_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.slice(0, MAX_STORED_MY_ORDERS) : [];
   } catch {
     return [];
   }
@@ -30,7 +70,10 @@ function readMyOrderTokens() {
 function writeMyOrderTokens(tokens) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(MY_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
+    window.localStorage.setItem(
+      MY_TOKENS_STORAGE_KEY,
+      JSON.stringify(tokens.slice(0, MAX_STORED_MY_ORDERS))
+    );
   } catch {
     // Ignore storage errors
   }
@@ -40,7 +83,10 @@ function recordMyOrderToken(token) {
   if (typeof window === "undefined" || !token) return;
   try {
     const current = readMyOrderTokens();
-    const next = [token, ...current.filter((t) => t !== token)].slice(0, 20);
+    const next = [token, ...current.filter((t) => t !== token)].slice(
+      0,
+      MAX_STORED_MY_ORDERS
+    );
     writeMyOrderTokens(next);
     window.localStorage.setItem(LATEST_TOKEN_STORAGE_KEY, token);
   } catch {
@@ -129,7 +175,9 @@ export async function getOrderByToken(token) {
 
   try {
     const data = await apiRequest(`/api/orders/${encodeURIComponent(token)}`);
-    return normalizeOrder(data.order);
+    const normalized = normalizeOrder(data.order);
+    cacheOrder(normalized);
+    return normalized;
   } catch (err) {
     if (err?.status === 404) {
       return null;
@@ -139,46 +187,82 @@ export async function getOrderByToken(token) {
 }
 
 /**
- * Privacy-safe: only fetches orders whose tracking tokens were saved on THIS device.
+ * Privacy-safe batch lookup: fetches up to 10 orders saved on THIS device
+ * in a SINGLE POST /api/orders/lookup request (instead of N individual GETs).
  */
 export async function getMyOrders() {
   const storedTokens = readMyOrderTokens();
-  if (storedTokens.length === 0) return [];
+  if (storedTokens.length === 0) {
+    myOrdersCache = [];
+    return [];
+  }
 
   const staleTokens = new Set();
   const validTokens = [];
 
   for (const token of storedTokens) {
     if (typeof token === "string" && UUID_REGEX.test(token)) {
-      validTokens.push(token);
+      if (!validTokens.includes(token)) {
+        validTokens.push(token);
+      }
     } else {
       staleTokens.add(token);
     }
   }
 
-  const results = await Promise.allSettled(
-    validTokens.map(async (token) => ({
-      token,
-      order: await getOrderByToken(token),
-    }))
-  );
+  if (validTokens.length === 0) {
+    if (staleTokens.size > 0) removeStaleOrderTokens(staleTokens);
+    myOrdersCache = [];
+    return [];
+  }
 
-  const orders = [];
-  for (const result of results) {
-    if (result.status === "fulfilled") {
-      if (result.value.order) {
-        orders.push(result.value.order);
-      } else {
-        staleTokens.add(result.value.token);
+  if (myOrdersInFlight) {
+    return myOrdersInFlight;
+  }
+
+  myOrdersInFlight = (async () => {
+    try {
+      const data = await apiRequest("/api/orders/lookup", {
+        method: "POST",
+        body: JSON.stringify({ tokens: validTokens }),
+      });
+
+      const orders = (Array.isArray(data.orders) ? data.orders : [])
+        .map(normalizeOrder)
+        .filter(Boolean);
+
+      const returnedTokenSet = new Set(
+        orders.map((order) => order.trackingToken)
+      );
+      for (const token of validTokens) {
+        if (!returnedTokenSet.has(token)) {
+          staleTokens.add(token);
+        }
       }
+
+      if (staleTokens.size > 0) {
+        removeStaleOrderTokens(staleTokens);
+      }
+
+      const sorted = orders.sort(
+        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+      );
+
+      for (const order of sorted) {
+        orderCacheByToken.set(order.trackingToken, {
+          order,
+          updatedAt: Date.now(),
+        });
+      }
+      myOrdersCache = sorted;
+
+      return sorted;
+    } finally {
+      myOrdersInFlight = null;
     }
-  }
+  })();
 
-  if (staleTokens.size > 0) {
-    removeStaleOrderTokens(staleTokens);
-  }
-
-  return orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return myOrdersInFlight;
 }
 
 /**
@@ -222,6 +306,7 @@ export async function createOrder(payload) {
   const createdOrder = normalizeOrder(data.order);
   saveCustomerProfile({ customerName, customerPhone, deliveryAddress });
   recordMyOrderToken(createdOrder.trackingToken);
+  cacheOrder(createdOrder);
 
   return createdOrder;
 }
@@ -243,5 +328,7 @@ export async function submitOrderReview(token, { rating, comment }) {
     }),
   });
 
-  return normalizeOrder(data.order);
+  const reviewedOrder = normalizeOrder(data.order);
+  cacheOrder(reviewedOrder);
+  return reviewedOrder;
 }

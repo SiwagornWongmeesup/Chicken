@@ -90,9 +90,29 @@ export default function AdminDashboardPanel() {
   const [menuSearch, setMenuSearch] = useState("");
 
   const requestSeqRef = useRef(0);
+  const cacheRef = useRef(new Map());
 
   const loadDashboard = useCallback(
-    async ({ silent = false } = {}) => {
+    async ({ silent = false, bypassCache = false } = {}) => {
+      const cacheKey = `${activeQuery.preset}|${activeQuery.startDate}|${activeQuery.endDate}`;
+
+      if (bypassCache) {
+        cacheRef.current.clear();
+      } else {
+        const cached = cacheRef.current.get(cacheKey);
+        if (cached && Date.now() - cached.updatedAt < 30_000) {
+          requestSeqRef.current += 1;
+          setReport(cached.data);
+          setDraftStartDate(cached.data.range.startDate || todayDate);
+          setDraftEndDate(cached.data.range.endDate || todayDate);
+          setHoveredDayDate(null);
+          setErrorMessage("");
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+      }
+
       const seq = ++requestSeqRef.current;
 
       if (silent) {
@@ -104,6 +124,12 @@ export default function AdminDashboardPanel() {
       try {
         const data = await fetchAdminSalesDashboard(activeQuery);
         if (seq !== requestSeqRef.current) return;
+
+        if (cacheRef.current.size >= 20) {
+          const oldestKey = cacheRef.current.keys().next().value;
+          cacheRef.current.delete(oldestKey);
+        }
+        cacheRef.current.set(cacheKey, { data, updatedAt: Date.now() });
 
         setReport(data);
         setDraftStartDate(data.range.startDate || todayDate);
@@ -126,7 +152,7 @@ export default function AdminDashboardPanel() {
   );
 
   useEffect(() => {
-    loadDashboard({ silent: false });
+    loadDashboard({ silent: false, bypassCache: false });
   }, [loadDashboard]);
 
   function handleSelectPreset(presetKey) {
@@ -294,7 +320,7 @@ export default function AdminDashboardPanel() {
 
           <button
             type="button"
-            onClick={() => loadDashboard({ silent: true })}
+            onClick={() => loadDashboard({ silent: true, bypassCache: true })}
             disabled={loading || refreshing}
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-brand-sand bg-white px-3.5 py-2 text-sm font-semibold text-stone-700 shadow-xs transition hover:border-brand-red/40 hover:bg-brand-blush/50 hover:text-brand-red disabled:cursor-not-allowed disabled:opacity-60"
           >

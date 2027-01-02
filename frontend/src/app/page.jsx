@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -45,6 +45,7 @@ const ORDER_STATUS_DOT_CLASS = {
 };
 
 const DISMISSED_ANNOUNCEMENT_KEY = "luckyahome_dismissed_announcement_v1";
+const ORDERS_TAB_REFRESH_COOLDOWN_MS = 15_000;
 
 export default function HomePage() {
   const router = useRouter();
@@ -67,6 +68,7 @@ export default function HomePage() {
   const [activeQueueCount, setActiveQueueCount] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
   const [myOrders, setMyOrders] = useState([]);
+  const lastOrdersRefreshAtRef = useRef(0);
 
   const {
     items,
@@ -118,6 +120,7 @@ export default function HomePage() {
   const loadMyOrders = useCallback(async () => {
     try {
       const ownedOrders = await getMyOrders();
+      lastOrdersRefreshAtRef.current = Date.now();
       setMyOrders(ownedOrders);
 
       const latestToken = getLatestOrderToken();
@@ -178,7 +181,10 @@ export default function HomePage() {
   }, [activeTab]);
 
   const handleSelectTab = (tab) => {
-    if (tab === "orders") {
+    if (
+      tab === "orders" &&
+      Date.now() - lastOrdersRefreshAtRef.current >= ORDERS_TAB_REFRESH_COOLDOWN_MS
+    ) {
       refreshOrderState();
     }
     setActiveTab(tab);
@@ -237,7 +243,6 @@ export default function HomePage() {
 
     clearCart();
     setIsCheckoutOpen(false);
-    refreshOrderState();
     router.push(`/orders/${createdOrder.trackingToken}`);
   };
 

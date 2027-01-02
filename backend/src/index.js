@@ -13,9 +13,11 @@ const adminFinanceRoutes = require("./routes/adminFinanceRoutes");
 const adminReviewRoutes = require("./routes/adminReviewRoutes");
 const adminAlertRoutes = require("./routes/adminAlertRoutes");
 const adminSidebarRoutes = require("./routes/adminSidebarRoutes");
+const adminPushRoutes = require("./routes/adminPushRoutes");
 const { generalApiLimiter } = require("./middlewares/rateLimitMiddleware");
 
 const app = express();
+app.disable("x-powered-by");
 const PORT = Number(process.env.PORT) || 4000;
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const LOCAL_DEV_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -39,6 +41,14 @@ function isAllowedOrigin(origin) {
 
 app.set("trust proxy", 1);
 
+// Basic HTTP security headers
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
+
 app.use(
   cors({
     origin(origin, callback) {
@@ -55,7 +65,13 @@ app.use(
   })
 );
 app.use(express.json({ limit: "8mb" }));
-app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "..", "uploads"), {
+    maxAge: "7d",
+    immutable: true,
+  })
+);
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -77,6 +93,7 @@ app.use("/api/admin352", adminFinanceRoutes);
 app.use("/api/admin352", adminReviewRoutes);
 app.use("/api/admin352", adminAlertRoutes);
 app.use("/api/admin352", adminSidebarRoutes);
+app.use("/api/admin352", adminPushRoutes);
 
 app.use((err, _req, res, _next) => {
   if (err?.type === "entity.too.large") {

@@ -1,0 +1,26 @@
+{
+  "name": "Luckyahome — จัดการร้าน & สั่งอาหาร",
+  "short_name": "Luckyahome",
+  "description": "ระบบสั่งข้าวไก่ทอดและจัดการออเดอร์ร้าน Luckyahome",
+  "start_url": "/admin352/orders",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff9f5",
+  "theme_color": "#c61b26",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/images/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
