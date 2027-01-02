@@ -22,16 +22,21 @@ function createHttpError(message, statusCode = 400) {
   return err;
 }
 
-function getSupabaseStorageConfig() {
-  const url = String(process.env.SUPABASE_URL || "")
+function stripWrappingQuotes(value) {
+  return String(value || "")
     .trim()
+    .replace(/^['"]+|['"]+$/g, "");
+}
+
+function getSupabaseStorageConfig() {
+  const url = stripWrappingQuotes(process.env.SUPABASE_URL)
     .replace(/\/rest\/v1\/?$/i, "")
     .replace(/\/+$/, "");
-  const serviceRoleKey = String(
-    process.env.SUPABASE_SERVICE_ROLE_KEY || ""
-  ).trim();
+  const serviceRoleKey = stripWrappingQuotes(
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
   const bucket =
-    String(process.env.SUPABASE_STORAGE_BUCKET || "").trim() ||
+    stripWrappingQuotes(process.env.SUPABASE_STORAGE_BUCKET) ||
     "luckyahome-uploads";
 
   if (!url || !serviceRoleKey) {
@@ -119,7 +124,7 @@ async function uploadToSupabaseStorage({
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
       console.error(
-        `[Supabase Storage] Upload failed (HTTP ${response.status}): ${errText.slice(0, 300)}`
+        `[Supabase Storage] Upload failed (HTTP ${response.status}, keyPrefix=${config.serviceRoleKey.slice(0, 10)}): ${errText.slice(0, 300)}`
       );
       throw createHttpError(
         `ไม่สามารถอัปโหลดรูป${label}ไปยังเซิร์ฟเวอร์เก็บรูปได้ กรุณาลองใหม่`,

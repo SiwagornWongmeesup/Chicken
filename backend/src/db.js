@@ -21,14 +21,16 @@ function resolveSslConfig(connectionString) {
   return isCloudDb ? { rejectUnauthorized: false } : false;
 }
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = String(process.env.DATABASE_URL || "")
+  .trim()
+  .replace(/^['"]+|['"]+$/g, "");
 const isServerless = Boolean(process.env.VERCEL);
 
 const pool = new Pool({
   connectionString,
   ssl: resolveSslConfig(connectionString),
-  max: Number(process.env.PG_POOL_MAX) || (isServerless ? 5 : 15),
-  idleTimeoutMillis: isServerless ? 10_000 : 30_000,
+  max: Number(process.env.PG_POOL_MAX) || (isServerless ? 2 : 15),
+  idleTimeoutMillis: isServerless ? 5_000 : 30_000,
   connectionTimeoutMillis: 10_000,
 });
 
