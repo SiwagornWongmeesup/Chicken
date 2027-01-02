@@ -1,22 +1,43 @@
 const nodemailer = require("nodemailer");
 
-function isSmtpConfigured() {
-  return Boolean(
-    process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
-  );
-}
-
-function createTransporter() {
+function resolveSmtpConfig() {
+  const user = String(
+    process.env.SMTP_USER || process.env.GMAIL_USER || ""
+  ).trim();
+  const rawPass =
+    process.env.SMTP_PASS ||
+    process.env.GMAIL_APP_PASSWORD ||
+    process.env.GMAIL_PASS ||
+    "";
+  // Strip accidental spaces when users paste Google's 4x4 App Password (e.g. "abcd efgh ijkl mnop")
+  const pass = process.env.SMTP_PASS
+    ? String(rawPass).trim()
+    : String(rawPass).replace(/\s+/g, "");
+  const host = String(
+    process.env.SMTP_HOST || (process.env.GMAIL_USER ? "smtp.gmail.com" : "")
+  ).trim();
   const port = Number(process.env.SMTP_PORT) || 587;
   const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  const from =
+    String(process.env.SMTP_FROM || "").trim() ||
+    (user ? `Luckyahome Admin <${user}>` : "");
 
+  return { host, port, secure, user, pass, from };
+}
+
+function isSmtpConfigured() {
+  const { host, user, pass } = resolveSmtpConfig();
+  return Boolean(host && user && pass);
+}
+
+function createTransporter(config) {
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure,
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+      user: config.user,
+      pass: config.pass,
     },
   });
 }
@@ -48,9 +69,9 @@ async function sendPasswordResetOtpEmail({
     return { delivered: false, mode: "console" };
   }
 
-  const transporter = createTransporter();
-  const from =
-    process.env.SMTP_FROM || `Luckyahome Admin <${process.env.SMTP_USER}>`;
+  const smtpConfig = resolveSmtpConfig();
+  const transporter = createTransporter(smtpConfig);
+  const from = smtpConfig.from;
   const safeName = escapeHtml(nickname || "แอดมิน");
 
   await transporter.sendMail({
