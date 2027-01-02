@@ -25,6 +25,7 @@ function createHttpError(message, statusCode = 400) {
 function getSupabaseStorageConfig() {
   const url = String(process.env.SUPABASE_URL || "")
     .trim()
+    .replace(/\/rest\/v1\/?$/i, "")
     .replace(/\/+$/, "");
   const serviceRoleKey = String(
     process.env.SUPABASE_SERVICE_ROLE_KEY || ""
@@ -38,6 +39,15 @@ function getSupabaseStorageConfig() {
   }
 
   return { url, serviceRoleKey, bucket };
+}
+
+function buildSupabaseAuthHeaders(apiKey) {
+  const headers = { apikey: apiKey };
+  // Legacy service_role JWTs expect Authorization: Bearer; new sb_secret_ keys must only use apikey
+  if (!apiKey.startsWith("sb_secret_")) {
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+  return headers;
 }
 
 function parseBase64Image(dataUrl, label) {
@@ -97,8 +107,7 @@ async function uploadToSupabaseStorage({
     const response = await fetch(uploadUrl, {
       method: "POST",
       headers: {
-        apikey: config.serviceRoleKey,
-        Authorization: `Bearer ${config.serviceRoleKey}`,
+        ...buildSupabaseAuthHeaders(config.serviceRoleKey),
         "Content-Type": mimeType,
         "x-upsert": "true",
         "cache-control": "31536000",
@@ -147,10 +156,7 @@ async function deleteFromSupabaseStorage({ config, publicPath, folder }) {
       `${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${objectPath}`,
       {
         method: "DELETE",
-        headers: {
-          apikey: config.serviceRoleKey,
-          Authorization: `Bearer ${config.serviceRoleKey}`,
-        },
+        headers: buildSupabaseAuthHeaders(config.serviceRoleKey),
         signal: controller.signal,
       }
     );
