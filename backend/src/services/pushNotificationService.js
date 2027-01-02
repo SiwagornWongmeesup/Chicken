@@ -1,7 +1,7 @@
-const webpush = require("web-push");
 const adminPushRepository = require("../repositories/adminPushRepository");
 
 const PUSH_TTL_SECONDS = 300;
+let webpushPromise = null;
 let configuredSignature = null;
 
 function createHttpError(message, statusCode = 400) {
@@ -10,7 +10,18 @@ function createHttpError(message, statusCode = 400) {
   return err;
 }
 
-function getVapidConfig() {
+/**
+ * Loads `web-push` (v4+ is ESM-only) via dynamic import() so it works in
+ * CommonJS on both Node 20/22 (Vercel) and Node 24 (local dev).
+ */
+async function getWebPush() {
+  if (!webpushPromise) {
+    webpushPromise = import("web-push").then((mod) => mod.default || mod);
+  }
+  return webpushPromise;
+}
+
+async function getVapidConfig() {
   const publicKey = String(process.env.VAPID_PUBLIC_KEY || "").trim();
   const privateKey = String(process.env.VAPID_PRIVATE_KEY || "").trim();
   const subject =
@@ -21,6 +32,7 @@ function getVapidConfig() {
     return null;
   }
 
+  const webpush = await getWebPush();
   const signature = `${subject}|${publicKey}|${privateKey}`;
   if (configuredSignature !== signature) {
     try {
@@ -32,7 +44,7 @@ function getVapidConfig() {
     }
   }
 
-  return { publicKey, privateKey, subject };
+  return { publicKey, privateKey, subject, webpush };
 }
 
 function formatQueueCode(queueNumber) {
@@ -50,7 +62,7 @@ function truncateText(text, maxLength) {
 }
 
 async function getPushStatus() {
-  const vapid = getVapidConfig();
+  const vapid = await getVapidConfig();
   const deviceCount = await adminPushRepository.countSubscriptions();
 
   return {
@@ -61,7 +73,7 @@ async function getPushStatus() {
 }
 
 async function subscribeDevice({ adminId, subscription, userAgent }) {
-  const vapid = getVapidConfig();
+  const vapid = await getVapidConfig();
   if (!vapid) {
     throw createHttpError(
       "ยังไม่ได้ตั้งค่า VAPID_PUBLIC_KEY และ VAPID_PRIVATE_KEY ในเซิร์ฟเวอร์",
@@ -105,10 +117,11 @@ async function unsubscribeDevice(endpoint) {
 }
 
 async function sendPayloadToAll(payload) {
-  const vapid = getVapidConfig();
+  const vapid = await getVapidConfig();
   if (!vapid) {
     return { sent: 0, failed: 0, removed: 0 };
   }
+  const { webpush } = vapid;
 
   const rows = await adminPushRepository.findAllSubscriptions();
   if (rows.length === 0) {
@@ -160,7 +173,7 @@ async function sendPayloadToAll(payload) {
 }
 
 async function sendTestNotification() {
-  const vapid = getVapidConfig();
+  const vapid = await getVapidConfig();
   if (!vapid) {
     throw createHttpError(
       "ยังไม่ได้ตั้งค่า VAPID Keys ใน backend/.env",
