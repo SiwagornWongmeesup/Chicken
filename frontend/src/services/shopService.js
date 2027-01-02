@@ -56,7 +56,7 @@ export const DEFAULT_SHOP_SETTINGS = {
   bankAccountName: "",
   transferNote:
     "โอนยอดตามจริงและแนบสลิปให้ชัดเจน เพื่อให้ร้านตรวจและเริ่มทำคิวให้ทันที",
-  lineOaUrl: "https://line.me/R/ti/p/@luckyahome",
+  lineOaUrl: "https://lin.ee/W7qEqnT",
   deliveryFee: 0,
 };
 
